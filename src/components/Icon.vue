@@ -32,6 +32,9 @@ const PATHS = {
   edit: { d: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', fill: false },
   plus: { d: 'M12 5v14M5 12h14', fill: false },
   grip: { d: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01', fill: false },
+  volume: { d: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', fill: false },
+  volumeLow: { d: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6', fill: false },
+  muted: { d: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6', fill: false },
   filter: { d: 'M3 5h18l-7 8v6l-4 2v-8z', fill: false },
   spinner: { d: 'M12 3a9 9 0 1 0 9 9', fill: false }
 } as const
