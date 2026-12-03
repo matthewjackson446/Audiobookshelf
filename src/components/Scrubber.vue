@@ -4,6 +4,7 @@ import { formatTime } from '@/lib/format'
 import { usePlayer } from '@/stores/player'
 
 // Position slider for the current chapter (or the whole book when it has no chapters).
+defineProps<{ compact?: boolean }>()
 const player = usePlayer()
 const dragging = ref<number | null>(null)
 const shown = computed(() => dragging.value ?? player.currentTime)
@@ -22,9 +23,9 @@ function onChange() {
 </script>
 
 <template>
-  <div class="flex items-center gap-3 text-xs text-ink-500 tabular-nums">
-    <span class="w-14 text-right">{{ formatTime(shown - range.start) }}</span>
+  <div class="flex items-center text-ink-500 tabular-nums" :class="compact ? 'gap-2 text-[11px]' : 'gap-3 text-xs'">
+    <span class="text-right" :class="compact ? 'w-11' : 'w-14'">{{ formatTime(shown - range.start) }}</span>
     <input type="range" class="scrubber" :min="range.start" :max="range.end" step="1" :value="shown" aria-label="Position" @input="onInput" @change="onChange" />
-    <span class="w-14">-{{ formatTime(range.end - shown) }}</span>
+    <span :class="compact ? 'w-11' : 'w-14'">-{{ formatTime(range.end - shown) }}</span>
   </div>
 </template>

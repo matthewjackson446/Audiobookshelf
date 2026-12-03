@@ -20,6 +20,16 @@ export function setMini(on: boolean) {
   return invoke('set_mini', { on })
 }
 
+/** Start moving the (borderless) mini player window with the mouse. */
+export function dragWindow() {
+  return invoke('drag_window')
+}
+
+/** Hide the window to the tray; playback carries on. */
+export function hideWindow() {
+  return invoke('hide_window')
+}
+
 export function installDesktopHooks() {
   if (!isDesktop) return
   const player = usePlayer()
@@ -28,6 +38,10 @@ export function installDesktopHooks() {
     skip: (direction: number) => player.session && (direction < 0 ? player.skipBack() : player.skipForward()),
     setMini: (on: boolean) => (mini.value = on)
   }
+  // The window may already be the mini player when the page (re)loads, e.g. after a deploy updates it.
+  void invoke('get_mini')?.then((on) => {
+    if (on === true) mini.value = true
+  })
   watch(
     () => (player.session ? `${player.session.displayTitle} · ${player.session.displayAuthor}` : null),
     (title) => invoke('now_playing', { title }),
