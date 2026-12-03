@@ -1,0 +1,123 @@
+// Shapes of the Audiobookshelf API responses this client uses.
+// Only the fields we read are typed; see https://api.audiobookshelf.org for the full objects.
+
+export interface User {
+  id: string
+  username: string
+  type: 'root' | 'admin' | 'user' | 'guest'
+  accessToken?: string
+  /** Legacy non-expiring token (servers before the JWT auth change). */
+  token?: string
+  mediaProgress?: MediaProgress[]
+}
+
+export interface LoginResponse {
+  user: User
+  userDefaultLibraryId?: string
+  serverSettings?: { version?: string }
+}
+
+export interface Library {
+  id: string
+  name: string
+  mediaType: 'book' | 'podcast'
+  icon?: string
+  displayOrder: number
+}
+
+export interface MediaProgress {
+  libraryItemId: string
+  episodeId?: string | null
+  duration: number
+  progress: number
+  currentTime: number
+  isFinished: boolean
+  lastUpdate: number
+}
+
+export interface Chapter {
+  id: number
+  start: number
+  end: number
+  title: string
+}
+
+export interface PodcastEpisode {
+  id: string
+  title: string
+  description?: string
+  publishedAt?: number
+  duration?: number
+  audioFile?: { duration: number }
+}
+
+export interface BookMetadata {
+  title: string
+  subtitle?: string | null
+  authorName?: string
+  authors?: { id: string; name: string }[]
+  narratorName?: string
+  narrators?: string[]
+  seriesName?: string
+  series?: { id: string; name: string; sequence?: string | null }[]
+  description?: string | null
+  publishedYear?: string | null
+  genres?: string[]
+  author?: string // podcasts
+}
+
+export interface LibraryItem {
+  id: string
+  libraryId: string
+  mediaType: 'book' | 'podcast'
+  updatedAt?: number
+  media: {
+    coverPath?: string | null
+    duration?: number
+    numTracks?: number
+    numEpisodes?: number
+    metadata: BookMetadata
+    chapters?: Chapter[]
+    episodes?: PodcastEpisode[]
+  }
+  userMediaProgress?: MediaProgress | null
+  /** Present on items returned in shelves for podcast episodes. */
+  recentEpisode?: PodcastEpisode
+}
+
+export interface Paged<T> {
+  results: T[]
+  total: number
+  limit: number
+  page: number
+}
+
+export interface Shelf {
+  id: string
+  label: string
+  type: 'book' | 'podcast' | 'episode' | 'series' | 'authors' | 'narrators'
+  entities: LibraryItem[]
+}
+
+export interface AudioTrack {
+  index: number
+  startOffset: number
+  duration: number
+  title: string
+  contentUrl: string
+  mimeType: string
+}
+
+export interface PlaybackSession {
+  id: string
+  libraryItemId: string
+  episodeId?: string | null
+  displayTitle: string
+  displayAuthor: string
+  duration: number
+  currentTime: number
+  playMethod: number // 0 direct play, 1 direct stream, 2 transcode, 3 local
+  audioTracks: AudioTrack[]
+  chapters: Chapter[]
+  libraryItem: LibraryItem
+}

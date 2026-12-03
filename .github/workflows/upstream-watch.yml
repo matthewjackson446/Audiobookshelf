@@ -1,0 +1,34 @@
+# Opens an issue when the official Audiobookshelf server or app publishes a new release,
+# so API changes can be checked against this client.
+name: Watch upstream releases
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue for each new upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create upstream --repo "$REPO" --color 5319e7 --description "Upstream Audiobookshelf release" 2>/dev/null || true
+          for upstream in advplyr/audiobookshelf advplyr/audiobookshelf-app; do
+            release=$(gh release view --repo "$upstream" --json tagName,name,url,body,publishedAt)
+            tag=$(jq -r .tagName <<<"$release")
+            title="Upstream: $upstream $tag"
+            if gh issue list --repo "$REPO" --state all --label upstream --search "\"$title\" in:title" --json title --jq '.[].title' | grep -Fxq "$title"; then
+              echo "Already tracked: $title"
+              continue
+            fi
+            body=$(jq -r '"Released \(.publishedAt) — \(.url)\n\nCheck for API changes that affect this client (auth, items, playback sessions, progress).\n\n---\n\n\(.body)"' <<<"$release" | head -c 60000)
+            gh issue create --repo "$REPO" --label upstream --title "$title" --body "$body"
+          done

@@ -1,0 +1,32 @@
+# Serves the built app and proxies Audiobookshelf server paths to ABS_UPSTREAM,
+# so the browser sees one origin (needed for the refresh-token cookie).
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  client_max_body_size 0;
+
+  location ~ ^/(api|login|logout|auth|public|hls|socket\.io|status|ping|feed)(/|$) {
+    proxy_pass ${ABS_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+  }
+
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}
