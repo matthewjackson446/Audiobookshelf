@@ -45,6 +45,13 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url }) => /^\/api\/(items|authors)\/[^/]+\/(cover|image)/.test(url.pathname),
               handler: 'StaleWhileRevalidate',
               options: { cacheName: 'covers', expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 30 } }
+            },
+            {
+              // The ebook readers aren't precached; keep them once used so downloaded ebooks open offline.
+              // File names are content-hashed, so a cached copy is never stale.
+              urlPattern: ({ url }) => /^\/assets\/(EpubReader|PdfReader|pdf\.worker)/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: { cacheName: 'readers', expiration: { maxEntries: 12 } }
             }
           ]
         }

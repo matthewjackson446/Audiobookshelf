@@ -25,7 +25,7 @@ const progress = computed(() => shownProgress(props.item, mediaProgress.value))
 const finished = computed(() => mediaProgress.value?.isFinished)
 const playable = computed(() => hasAudio(props.item) || !!episode.value)
 const isCurrent = computed(() => player.session?.libraryItemId === props.item.id && (player.session.episodeId ?? null) === (episode.value?.id ?? null))
-const downloaded = computed(() => downloads.has(props.item.id, episode.value?.id))
+const downloaded = computed(() => downloads.has(props.item.id, episode.value?.id) || (!episode.value && downloads.hasEbook(props.item.id)))
 </script>
 
 <template>

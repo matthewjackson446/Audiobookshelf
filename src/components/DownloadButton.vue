@@ -1,27 +1,35 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { downloadKey, useDownloads } from '@/stores/downloads'
+import { downloadKey, ebookKey, useDownloads } from '@/stores/downloads'
 import { formatBytes } from '@/lib/format'
 import Icon from './Icon.vue'
 
-// Download / cancel / remove for a book, or (with episodeId) one podcast episode.
-const props = defineProps<{ itemId: string; episodeId?: string | null; compact?: boolean }>()
+// Download / cancel / remove for a book's audio, one podcast episode (episodeId), or a book's ebook (ebook).
+const props = defineProps<{ itemId: string; episodeId?: string | null; ebook?: boolean; compact?: boolean }>()
 const downloads = useDownloads()
-const key = computed(() => downloadKey(props.itemId, props.episodeId))
+const key = computed(() => (props.ebook ? ebookKey(props.itemId) : downloadKey(props.itemId, props.episodeId)))
 const done = computed(() => downloads.index[key.value])
 const active = computed(() => downloads.active[key.value])
 const percent = computed(() => (active.value?.total ? Math.round((active.value.received / active.value.total) * 100) : 0))
 const error = computed(() => downloads.errors[key.value])
 
 function click() {
-  if (active.value) downloads.cancel(props.itemId, props.episodeId)
+  if (active.value) props.ebook ? downloads.cancelEbook(props.itemId) : downloads.cancel(props.itemId, props.episodeId)
   else if (done.value) {
-    if (confirm('Remove this download from this device?')) downloads.remove(props.itemId, props.episodeId)
-  } else downloads.download(props.itemId, props.episodeId)
+    if (!confirm('Remove this download from this device?')) return
+    if (props.ebook) downloads.removeEbook(props.itemId)
+    else downloads.remove(props.itemId, props.episodeId)
+  } else if (props.ebook) downloads.downloadEbook(props.itemId)
+  else downloads.download(props.itemId, props.episodeId)
 }
 
+const what = computed(() => (props.ebook ? 'ebook ' : ''))
 const label = computed(() =>
-  active.value ? `Downloading ${percent.value}% (tap to cancel)` : done.value ? `Downloaded · ${formatBytes(done.value.bytes)} (tap to remove)` : 'Download for offline'
+  active.value
+    ? `Downloading ${what.value}${percent.value}% (tap to cancel)`
+    : done.value
+      ? `Downloaded ${what.value}· ${formatBytes(done.value.bytes)} (tap to remove)`
+      : `Download ${what.value}for offline`
 )
 </script>
 
@@ -45,11 +53,11 @@ const label = computed(() =>
     </template>
     <template v-else-if="done">
       <Icon name="check" class="h-5 w-5 text-accent" />
-      <span v-if="!compact">Downloaded</span>
+      <span v-if="!compact">{{ ebook ? 'Ebook downloaded' : 'Downloaded' }}</span>
     </template>
     <template v-else>
       <Icon name="download" class="h-5 w-5" :class="{ 'text-red-300': error }" />
-      <span v-if="!compact">Download</span>
+      <span v-if="!compact">{{ ebook ? 'Download ebook' : 'Download' }}</span>
     </template>
   </button>
 </template>

@@ -8,15 +8,26 @@ import { useAuth } from './auth'
 const KEY = 'shelf.pendingProgress'
 
 export interface PendingProgress {
+  /** 'ebook' for a reading position; otherwise listening progress. */
+  kind?: 'ebook'
   itemId: string
   episodeId: string | null
   currentTime: number
   duration: number
   isFinished: boolean
   lastUpdate: number
+  ebookLocation?: string
+  ebookProgress?: number
+}
+
+export interface PendingReading {
+  location: string
+  progress: number
+  lastUpdate: number
 }
 
 const keyOf = (itemId: string, episodeId?: string | null) => (episodeId ? `${itemId}:${episodeId}` : itemId)
+const readingKey = (itemId: string) => `${itemId}:ebook`
 
 /**
  * Progress made while the server couldn't be reached (offline downloads, failed syncs).
@@ -30,6 +41,21 @@ export const usePendingProgress = defineStore('pendingProgress', () => {
   function save(p: Omit<PendingProgress, 'lastUpdate'>) {
     pending[keyOf(p.itemId, p.episodeId)] = { ...p, lastUpdate: Date.now() }
     persist()
+  }
+
+  /** A reading position made offline (kept apart from listening progress on the same book). */
+  function saveReading(itemId: string, location: string, progress: number) {
+    pending[readingKey(itemId)] = { kind: 'ebook', itemId, episodeId: null, currentTime: 0, duration: 0, isFinished: false, ebookLocation: location, ebookProgress: progress, lastUpdate: Date.now() }
+    persist()
+  }
+
+  /** The newest known reading position: saved-offline or from the server. */
+  function latestReading(itemId: string): PendingReading | undefined {
+    const local = pending[readingKey(itemId)]
+    const server = auth.progressFor(itemId)
+    if (local?.ebookLocation && (!server?.ebookLocation || local.lastUpdate > server.lastUpdate))
+      return { location: local.ebookLocation, progress: local.ebookProgress ?? 0, lastUpdate: local.lastUpdate }
+    return server?.ebookLocation ? { location: server.ebookLocation, progress: server.ebookProgress ?? 0, lastUpdate: server.lastUpdate } : undefined
   }
 
   /** The newest known progress for an item: saved-offline or from the server. */
@@ -49,7 +75,8 @@ export const usePendingProgress = defineStore('pendingProgress', () => {
         const server = auth.progressFor(p.itemId, p.episodeId)
         if (!server || server.lastUpdate < p.lastUpdate) {
           try {
-            await abs.updateProgress(p.itemId, p.episodeId, p)
+            if (p.kind === 'ebook') await abs.updateEbookProgress(p.itemId, p.ebookLocation ?? '', p.ebookProgress ?? 0)
+            else await abs.updateProgress(p.itemId, p.episodeId, p)
           } catch (e) {
             if (isNetworkError(e)) return // still offline; try again later
           }
@@ -64,5 +91,5 @@ export const usePendingProgress = defineStore('pendingProgress', () => {
 
   watch([online, () => auth.offline, () => auth.isLoggedIn], () => online.value && flush(), { immediate: true })
 
-  return { pending, save, latest, flush }
+  return { pending, save, saveReading, latest, latestReading, flush }
 })
