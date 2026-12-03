@@ -29,13 +29,15 @@ const label = computed(() =>
     ? `Downloading ${what.value}${percent.value}% (tap to cancel)`
     : done.value
       ? `Downloaded ${what.value}· ${formatBytes(done.value.bytes)} (tap to remove)`
-      : `Download ${what.value}for offline`
+      : error.value
+        ? `Download ${what.value}failed: ${error.value} (tap to try again)`
+        : `Download ${what.value}for offline`
 )
 </script>
 
 <template>
   <button
-    :title="error ?? label"
+    :title="label"
     :aria-label="label"
     :class="
       compact
@@ -57,7 +59,7 @@ const label = computed(() =>
     </template>
     <template v-else>
       <Icon name="download" class="h-5 w-5" :class="{ 'text-red-300': error }" />
-      <span v-if="!compact">{{ ebook ? 'Download ebook' : 'Download' }}</span>
+      <span v-if="!compact">{{ error ? 'Download failed · retry' : ebook ? 'Download ebook' : 'Download' }}</span>
     </template>
   </button>
 </template>
