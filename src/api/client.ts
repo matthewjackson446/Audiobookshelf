@@ -1,0 +1,77 @@
+// Minimal fetch wrapper: adds the bearer token, refreshes it once on a 401,
+// and sends the user back to the login page when the session cannot be renewed.
+
+type TokenSource = {
+  getToken: () => string | null
+  setToken: (token: string | null) => void
+  onAuthLost: () => void
+}
+
+let auth: TokenSource | null = null
+let refreshing: Promise<string | null> | null = null
+
+export function configureAuth(source: TokenSource) {
+  auth = source
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+async function refreshToken(): Promise<string | null> {
+  // The refresh token is an httpOnly cookie set by /login, so this only works same-origin.
+  const res = await fetch('/auth/refresh', { method: 'POST', credentials: 'include' })
+  if (!res.ok) return null
+  const data = await res.json().catch(() => null)
+  return data?.user?.accessToken ?? null
+}
+
+export interface RequestOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown
+  /** Skip the refresh-and-retry step (used by auth endpoints). */
+  noRetry?: boolean
+}
+
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const { body, noRetry, headers, ...rest } = opts
+  const send = (token: string | null) =>
+    fetch(path, {
+      credentials: 'include',
+      ...rest,
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    })
+
+  let res = await send(auth?.getToken() ?? null)
+
+  if (res.status === 401 && !noRetry && auth) {
+    refreshing ??= refreshToken().finally(() => (refreshing = null))
+    const newToken = await refreshing
+    if (newToken) {
+      auth.setToken(newToken)
+      res = await send(newToken)
+    }
+    if (res.status === 401) {
+      auth.onAuthLost()
+    }
+  }
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new ApiError(res.status, text || res.statusText)
+  }
+  const type = res.headers.get('content-type') || ''
+  return (type.includes('application/json') ? res.json() : res.text()) as Promise<T>
+}
+
+export const get = <T>(path: string) => request<T>(path)
+export const post = <T>(path: string, body?: unknown, opts: RequestOptions = {}) => request<T>(path, { ...opts, method: 'POST', body })
