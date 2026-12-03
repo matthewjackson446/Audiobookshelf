@@ -1,11 +1,15 @@
 package io.github.shelfclient
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.webkit.WebView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -37,7 +41,8 @@ class CheckArgs {
 }
 
 /**
- * The Android half of the Shelf app (see src/mobile.rs): the page's media state drives [PlaybackService], and the
+ * The Android half of the Shelf app (see src/mobile.rs): the page's media state drives [PlaybackService], its
+ * downloads drive [DownloadService], and the
  * self-updater checks the release feed (latest.json) and hands a newer APK to the system installer. Android only
  * installs it if it is signed with the same key as the installed app.
  */
@@ -54,6 +59,7 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private var pendingApk: String? = null
+  private var askedNotifications = false
 
   override fun load(webView: WebView) {
     ShelfPlugin.webView = webView
@@ -64,6 +70,23 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     val args = invoke.parseArgs(MediaArgs::class.java)
     PlaybackService.update(activity.applicationContext, args)
     invoke.resolve()
+  }
+
+  @Command
+  fun downloadState(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadArgs::class.java)
+    if (args.items.isNotEmpty()) askForNotifications()
+    DownloadService.update(activity.applicationContext, args)
+    invoke.resolve()
+  }
+
+  /** Android 13+ shows the download notification only once Shelf may post notifications. Asked on the first download. */
+  private fun askForNotifications() {
+    if (askedNotifications || Build.VERSION.SDK_INT < 33) return
+    askedNotifications = true
+    if (ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      activity.runOnUiThread { ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7) }
+    }
   }
 
   @Command

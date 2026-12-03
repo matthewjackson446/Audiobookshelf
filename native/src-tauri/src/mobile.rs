@@ -8,7 +8,7 @@ use tauri::{
     AppHandle, Manager, Runtime,
 };
 
-use crate::{MediaState, State, UpdateInfo};
+use crate::{DownloadState, MediaState, State, UpdateInfo};
 
 struct Native<R: Runtime>(PluginHandle<R>);
 
@@ -28,6 +28,10 @@ fn native<R: Runtime>(app: &AppHandle<R>) -> &PluginHandle<R> {
 
 pub fn media_state<R: Runtime>(app: &AppHandle<R>, state: MediaState) {
     let _ = native(app).run_mobile_plugin::<serde_json::Value>("mediaState", state);
+}
+
+pub fn download_state<R: Runtime>(app: &AppHandle<R>, state: DownloadState) {
+    let _ = native(app).run_mobile_plugin::<serde_json::Value>("downloadState", state);
 }
 
 #[derive(Serialize)]

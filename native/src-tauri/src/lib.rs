@@ -72,6 +72,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "allow-drag-window",
     "allow-hide-window",
     "allow-media-state",
+    "allow-download-state",
 ];
 
 /// Let the Shelf page at this origin call the shell's page commands.
@@ -228,6 +229,41 @@ fn media_state<R: Runtime>(_app: AppHandle<R>, _state: MediaState) {
     mobile::media_state(&_app, _state);
 }
 
+/// Downloads in progress, for Android's download notification and the Windows taskbar's progress bar.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DownloadState {
+    pub items: Vec<DownloadItem>,
+    /// A download that just ended (left out when it was cancelled).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished: Option<DownloadFinished>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DownloadItem {
+    pub key: String,
+    pub title: Option<String>,
+    pub received: u64,
+    pub total: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DownloadFinished {
+    pub title: Option<String>,
+    pub ok: bool,
+    pub error: Option<String>,
+}
+
+#[tauri::command]
+fn download_state<R: Runtime>(_app: AppHandle<R>, _state: DownloadState) {
+    #[cfg(mobile)]
+    mobile::download_state(&_app, _state);
+    #[cfg(desktop)]
+    desktop::download_progress(&_app, &_state);
+}
+
 /// Percent-encodes a query parameter value.
 fn encode(value: &str) -> String {
     value
@@ -269,7 +305,8 @@ pub fn run() {
             drag_window,
             hide_window,
             now_playing,
-            media_state
+            media_state,
+            download_state
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

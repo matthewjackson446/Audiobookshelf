@@ -37,7 +37,7 @@ class MainActivity : TauriActivity() {
   override fun onPause() {
     super.onPause()
     // WryActivity pauses the WebView when the app leaves the screen, which would stop the audio. While something
-    // is playing, the media service keeps the app alive and the WebView must keep running.
-    if (PlaybackService.isPlaying) webView?.onResume()
+    // is playing or downloading, a foreground service keeps the app alive and the WebView must keep running.
+    if (PlaybackService.isPlaying || DownloadService.isRunning) webView?.onResume()
   }
 }

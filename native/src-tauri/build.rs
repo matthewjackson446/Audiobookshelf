@@ -15,6 +15,7 @@ fn main() {
                 "drag_window",
                 "hide_window",
                 "media_state",
+                "download_state",
             ]),
         ),
     )

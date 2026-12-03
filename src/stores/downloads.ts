@@ -101,7 +101,7 @@ async function warmReader(format: string) {
 export const useDownloads = defineStore('downloads', () => {
   const index = reactive<Record<string, Download>>(JSON.parse(localStorage.getItem(INDEX_KEY) ?? '{}'))
   /** In-flight downloads: bytes received of total. */
-  const active = reactive<Record<string, { received: number; total: number; controller: AbortController }>>({})
+  const active = reactive<Record<string, { title: string; received: number; total: number; controller: AbortController }>>({})
   const errors = reactive<Record<string, string>>({})
   const usage = ref<{ used: number; quota: number } | null>(null)
 
@@ -125,7 +125,7 @@ export const useDownloads = defineStore('downloads', () => {
     if (index[key] || active[key]) return
     delete errors[key]
     const controller = new AbortController()
-    active[key] = { received: 0, total: 0, controller }
+    active[key] = { title: '', received: 0, total: 0, controller }
     const cache = await caches.open(CACHE)
     try {
       // Ask the browser not to clear downloads when space runs low (granted silently for installed apps).
@@ -134,6 +134,7 @@ export const useDownloads = defineStore('downloads', () => {
       const item = await abs.item(itemId)
       const episode = episodeId ? item.media.episodes?.find((e) => e.id === episodeId) : null
       const tracks: AudioTrack[] = episode ? (episode.audioTrack ? [episode.audioTrack] : []) : (item.media.tracks ?? [])
+      active[key].title = episode?.title ?? item.media.metadata.title
       if (!tracks.length) throw new Error('Nothing to download for this item.')
       active[key].total = tracks.reduce((t, tr) => t + (tr.metadata?.size ?? 0), 0)
 
@@ -183,13 +184,14 @@ export const useDownloads = defineStore('downloads', () => {
     if (index[key] || active[key]) return
     delete errors[key]
     const controller = new AbortController()
-    active[key] = { received: 0, total: 0, controller }
+    active[key] = { title: '', received: 0, total: 0, controller }
     const cache = await caches.open(CACHE)
     try {
       navigator.storage?.persist?.().catch(() => {})
       const item = await abs.item(itemId)
       const file = item.media.ebookFile
       if (!file) throw new Error('This book has no ebook.')
+      active[key].title = item.media.metadata.title
       active[key].total = file.metadata.size ?? 0
       const res = await authFetch(`/api/items/${itemId}/ebook`, { signal: controller.signal })
       if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`)
