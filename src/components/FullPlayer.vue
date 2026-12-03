@@ -10,6 +10,7 @@ import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SleepMenu from './SleepMenu.vue'
+import VolumeControl from './VolumeControl.vue'
 
 const player = usePlayer()
 const auth = useAuth()
@@ -81,6 +82,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="flex items-center gap-2 rounded-lg bg-ink-900/70 p-1">
           <button class="rounded-md px-2 py-1 text-xs font-medium tabular-nums hover:bg-ink-700" aria-label="Playback speed" @click="nextRate">{{ player.rate }}×</button>
           <SleepMenu />
+          <VolumeControl wide />
           <button v-if="!isEpisode" class="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-ink-300 hover:bg-ink-700" @click="player.addBookmark()">
             <Icon name="bookmark" class="h-4 w-4" /> Bookmark
           </button>

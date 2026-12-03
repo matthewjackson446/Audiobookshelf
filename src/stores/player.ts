@@ -12,6 +12,15 @@ import { useQueue, type QueueEntry } from './queue'
 import { useSettings } from './settings'
 
 const RATE_KEY = 'shelf.playbackRate'
+const VOLUME_KEY = 'shelf.volume'
+const MUTED_KEY = 'shelf.muted'
+
+/** False on iPhone and iPad, where audio volume follows the hardware buttons and can't be set by the page. */
+export const volumeAdjustable = (() => {
+  const probe = new Audio()
+  probe.volume = 0.5
+  return probe.volume === 0.5
+})()
 const PLAY_METHOD_DIRECT = 0
 const LOCAL_PREFIX = 'local:'
 
@@ -36,6 +45,11 @@ export const usePlayer = defineStore('player', () => {
   const loading = ref(false)
   const currentTime = ref(0)
   const rate = ref(Number(localStorage.getItem(RATE_KEY)) || 1)
+  // Volume (0–1) and mute, saved per device. The sleep timer's fade-out scales the volume down without changing it.
+  const savedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? 1)
+  const volume = ref(Number.isFinite(savedVolume) ? Math.min(1, Math.max(0, savedVolume)) : 1)
+  const muted = ref(localStorage.getItem(MUTED_KEY) === '1')
+  let fade = 1
   const error = ref<string | null>(null)
   /** Full-screen player open (phones always use it; desktop opens it from the bar). */
   const expanded = ref(false)
@@ -50,6 +64,11 @@ export const usePlayer = defineStore('player', () => {
 
   const audio = new Audio()
   audio.preload = 'auto'
+  function applyVolume() {
+    audio.volume = Math.min(1, Math.max(0, volume.value * fade))
+    audio.muted = muted.value
+  }
+  applyVolume()
   let hls: Hls | null = null
   let trackIndex = 0
   let isHls = false
@@ -248,11 +267,13 @@ export const usePlayer = defineStore('player', () => {
     const remaining = s.kind === 'time' ? s.left : (s.at - currentTime.value) / rate.value
     sleepRemaining.value = Math.max(0, remaining)
     // Fade out over the last 10 seconds, then pause.
-    audio.volume = Math.min(1, Math.max(0, remaining / 10))
+    fade = Math.min(1, Math.max(0, remaining / 10))
+    applyVolume()
     if (remaining <= 0.5) {
       sleep.value = null
       audio.pause()
-      audio.volume = 1
+      fade = 1
+      applyVolume()
     }
   }
 
@@ -292,6 +313,24 @@ export const usePlayer = defineStore('player', () => {
     resumeDismissed.value = resumeItem.value.id
     sessionStorage.setItem('shelf.resumeDismissed', resumeItem.value.id)
     resumeItem.value = null
+  }
+
+  /** Set the volume (0–1). Turning it up also unmutes. */
+  function setVolume(v: number) {
+    volume.value = Math.min(1, Math.max(0, Math.round(v * 100) / 100))
+    if (volume.value > 0) muted.value = false
+    localStorage.setItem(VOLUME_KEY, String(volume.value))
+    localStorage.setItem(MUTED_KEY, muted.value ? '1' : '0')
+    applyVolume()
+  }
+
+  function toggleMute() {
+    // Unmuting at zero volume would stay silent, so bring it back to a usable level.
+    if (muted.value && volume.value === 0) volume.value = 0.5
+    muted.value = !muted.value
+    localStorage.setItem(MUTED_KEY, muted.value ? '1' : '0')
+    localStorage.setItem(VOLUME_KEY, String(volume.value))
+    applyVolume()
   }
 
   function setRate(r: number) {
@@ -340,7 +379,8 @@ export const usePlayer = defineStore('player', () => {
     const s = session.value
     clearInterval(tick)
     sleep.value = null
-    audio.volume = 1
+    fade = 1
+    applyVolume()
     expanded.value = false
     audio.pause()
     hls?.destroy()
@@ -465,6 +505,8 @@ export const usePlayer = defineStore('player', () => {
     currentTime,
     duration,
     rate,
+    volume,
+    muted,
     error,
     expanded,
     fromDownload,
@@ -486,6 +528,8 @@ export const usePlayer = defineStore('player', () => {
     prevChapter,
     nextChapter,
     setRate,
+    setVolume,
+    toggleMute,
     setSleep,
     addBookmark,
     removeBookmark,

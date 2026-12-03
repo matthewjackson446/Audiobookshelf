@@ -54,3 +54,43 @@ test('podcast episodes: mark played, latest episodes', async ({ page }) => {
   await page.goto(`/library/${abs.podcastLibraryId}/latest`)
   await expect(page.getByRole('button', { name: 'Play Episode 3' })).toBeVisible()
 })
+
+test('volume and mute: applied to the audio and remembered on this device', async ({ page }) => {
+  // The player's <audio> isn't in the page, so keep a handle on it as it's created.
+  await page.addInitScript(() => {
+    const Original = window.Audio
+    const created: HTMLAudioElement[] = ((window as unknown as { __audios: HTMLAudioElement[] }).__audios = [])
+    window.Audio = function (src?: string) {
+      const a = new Original(src)
+      created.push(a)
+      return a
+    } as unknown as typeof Audio
+  })
+  const audio = () => page.evaluate(() => {
+    const a = (window as unknown as { __audios: HTMLAudioElement[] }).__audios.filter((x) => x.currentSrc).at(-1)
+    return a ? { volume: Math.round(a.volume * 100), muted: a.muted } : null
+  })
+
+  const book = await itemByTitle('Quiet Rivers')
+  await page.goto(`/item/${book.id}`)
+  await page.locator('main').getByRole('button', { name: /^(Play|Resume|Continue|Listen again)/ }).click()
+  await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+
+  await page.getByRole('slider', { name: 'Volume' }).fill('40')
+  await expect.poll(audio).toEqual({ volume: 40, muted: false })
+
+  await page.locator('main h1').click() // focus away from the slider
+  await page.keyboard.press('m')
+  await expect.poll(audio).toEqual({ volume: 40, muted: true })
+  await expect(page.getByRole('button', { name: 'Unmute' })).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveValue('0')
+
+  // Remembered after a reload, and unmuting returns to the same level.
+  await page.reload()
+  await page.locator('main').getByRole('button', { name: /^(Play|Resume|Continue|Listen again)/ }).click()
+  await expect.poll(audio).toEqual({ volume: 40, muted: true })
+  await page.getByRole('button', { name: 'Unmute' }).click()
+  await expect.poll(audio).toEqual({ volume: 40, muted: false })
+  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveValue('40')
+  await page.getByRole('button', { name: 'Pause' }).first().click()
+})

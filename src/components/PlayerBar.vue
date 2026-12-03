@@ -8,6 +8,7 @@ import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SleepMenu from './SleepMenu.vue'
+import VolumeControl from './VolumeControl.vue'
 
 const player = usePlayer()
 const auth = useAuth()
@@ -31,12 +32,17 @@ function nextRate() {
 
 function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement
-  if (!player.session || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+  // Leave keys to fields you type in; sliders (volume, position) still get the shortcuts.
+  const typing = ['TEXTAREA', 'SELECT'].includes(target.tagName) || (target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') || target.isContentEditable
+  if (!player.session || typing) return
+  // On a slider the arrow keys move the slider itself.
+  if (target.tagName === 'INPUT' && e.code.startsWith('Arrow')) return
   if (e.code === 'Space') {
     e.preventDefault()
     player.toggle()
   } else if (e.code === 'ArrowLeft') player.skipBack()
   else if (e.code === 'ArrowRight') player.skipForward()
+  else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) player.toggleMute()
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -93,6 +99,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </div>
       <div class="flex w-72 items-center justify-end gap-2">
         <span class="hidden text-xs text-ink-500 tabular-nums lg:inline">{{ formatTime(player.duration - player.currentTime) }} left</span>
+        <VolumeControl />
         <button class="rounded-md bg-ink-800 px-2 py-1 text-xs font-medium tabular-nums hover:bg-ink-700" aria-label="Playback speed" @click="nextRate">{{ player.rate }}×</button>
         <SleepMenu />
         <button class="rounded-md p-1 text-ink-300 hover:bg-ink-700" aria-label="Add bookmark" title="Add bookmark" @click="player.addBookmark()">

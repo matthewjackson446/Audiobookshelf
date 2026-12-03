@@ -30,9 +30,11 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
 - **You:** listening stats (today, last 7 days, all time, a 14-day chart and recent sessions), and settings for skip
   lengths, playback speed, queue autoplay and the series behaviour. Settings are saved per device.
 - **Player:** direct play and HLS, chapter-aware scrubber, previous/next chapter, ±10/30 s skips, speed.
+  - Volume and mute for the app itself (scroll over the slider to adjust, M to mute), remembered per device. Not
+    shown on iPhone and iPad, where only the hardware buttons set the volume.
   - Sleep timer: minutes or end of chapter. It fades out and only counts down while playing.
   - Bookmarks are stored on the server, so the official apps see them too.
-  - Media keys and the Windows media overlay via the Media Session API. Keyboard: Space, ←, →.
+  - Media keys and the Windows media overlay via the Media Session API. Keyboard: Space, ←, →, M.
 - **Phones:** bottom tab bar, compact player bar, and a full-screen player with chapters and bookmarks.
 - **Installable app (PWA):** install from Edge/Chrome on Windows, or "Add to Home Screen" on a phone. The app shell
   and covers are cached.
