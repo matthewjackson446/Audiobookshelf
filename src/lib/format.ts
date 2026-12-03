@@ -20,3 +20,9 @@ export function stripHtml(html?: string | null) {
   if (!html) return ''
   return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
 }
+
+export function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+}

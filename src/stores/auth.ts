@@ -1,10 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { abs } from '@/api/abs'
+import { ApiError } from '@/api/client'
 import type { Bookmark, Library, MediaProgress, User } from '@/api/types'
 
 const TOKEN_KEY = 'shelf.token'
 const LIBRARY_KEY = 'shelf.libraryId'
+// Last signed-in user and libraries, so the app (and downloads) work when the server can't be reached.
+const CACHE_KEY = 'shelf.userCache'
 
 export const useAuth = defineStore('auth', () => {
   const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
@@ -12,6 +15,8 @@ export const useAuth = defineStore('auth', () => {
   const serverVersion = ref<string | null>(null)
   const libraries = ref<Library[]>([])
   const currentLibraryId = ref<string | null>(localStorage.getItem(LIBRARY_KEY))
+  /** Signed in from the saved copy because the server was unreachable. */
+  const offline = ref(false)
 
   const isLoggedIn = computed(() => !!user.value)
   const currentLibrary = computed(() => libraries.value.find((l) => l.id === currentLibraryId.value) ?? libraries.value[0] ?? null)
@@ -62,6 +67,8 @@ export const useAuth = defineStore('auth', () => {
     if (t) setToken(t)
     serverVersion.value = version ?? serverVersion.value
     libraries.value = await abs.libraries()
+    offline.value = false
+    saveCache()
     if (!libraries.value.some((l) => l.id === currentLibraryId.value)) {
       const fallback = defaultLibraryId ?? libraries.value[0]?.id
       if (fallback) setLibrary(fallback)
@@ -73,6 +80,12 @@ export const useAuth = defineStore('auth', () => {
     await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
   }
 
+  function saveCache() {
+    if (!user.value) return
+    const { accessToken: _a, token: _t, ...safeUser } = user.value
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ user: safeUser, libraries: libraries.value, serverVersion: serverVersion.value }))
+  }
+
   /** Restore a saved session on page load. Returns false when the user must log in. */
   async function restore() {
     if (!token.value) return false
@@ -80,7 +93,17 @@ export const useAuth = defineStore('auth', () => {
       const res = await abs.authorize()
       await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
       return true
-    } catch {
+    } catch (e) {
+      // Server unreachable (not a rejected token): carry on offline with the saved copy.
+      const cached = !(e instanceof ApiError) && localStorage.getItem(CACHE_KEY)
+      if (cached) {
+        const c = JSON.parse(cached)
+        user.value = c.user
+        libraries.value = c.libraries
+        serverVersion.value = c.serverVersion
+        offline.value = true
+        return true
+      }
       clear()
       return false
     }
@@ -90,6 +113,8 @@ export const useAuth = defineStore('auth', () => {
     setToken(null)
     user.value = null
     libraries.value = []
+    offline.value = false
+    localStorage.removeItem(CACHE_KEY)
   }
 
   async function logout() {
@@ -105,6 +130,7 @@ export const useAuth = defineStore('auth', () => {
     currentLibrary,
     currentLibraryId,
     isLoggedIn,
+    offline,
     setToken,
     setLibrary,
     progressFor,

@@ -5,6 +5,8 @@ import { abs } from '@/api/abs'
 import { formatTime } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
+import { useQueue } from '@/stores/queue'
+import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SleepMenu from './SleepMenu.vue'
@@ -12,8 +14,10 @@ import SleepMenu from './SleepMenu.vue'
 const player = usePlayer()
 const auth = useAuth()
 const router = useRouter()
+const queue = useQueue()
+const { settings } = useSettings()
 const RATES = [0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]
-const tab = ref<'chapters' | 'bookmarks'>('chapters')
+const tab = ref<'chapters' | 'bookmarks' | 'queue'>(player.chapters.length ? 'chapters' : 'queue')
 
 const s = computed(() => player.session!)
 const cover = computed(() => abs.coverUrl(s.value.libraryItem, 800))
@@ -63,14 +67,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </div>
         <div class="flex items-center gap-4 sm:gap-6">
           <button class="ctrl" aria-label="Previous chapter" @click="player.prevChapter()"><Icon name="prev" class="h-6 w-6" /></button>
-          <button class="ctrl flex-col" aria-label="Back 10 seconds" @click="player.jump(-10)">
-            <Icon name="back" class="h-7 w-7" /><span class="text-[10px]">10</span>
+          <button class="ctrl flex-col" :aria-label="`Back ${settings.skipBack} seconds`" @click="player.skipBack()">
+            <Icon name="back" class="h-7 w-7" /><span class="text-[10px]">{{ settings.skipBack }}</span>
           </button>
           <button class="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-ink-950 shadow-lg hover:bg-accent-strong" :aria-label="player.playing ? 'Pause' : 'Play'" @click="player.toggle()">
             <Icon :name="player.loading ? 'spinner' : player.playing ? 'pause' : 'play'" class="h-7 w-7" :class="{ 'ml-1': !player.playing && !player.loading }" />
           </button>
-          <button class="ctrl flex-col" aria-label="Forward 30 seconds" @click="player.jump(30)">
-            <Icon name="forward" class="h-7 w-7" /><span class="text-[10px]">30</span>
+          <button class="ctrl flex-col" :aria-label="`Forward ${settings.skipForward} seconds`" @click="player.skipForward()">
+            <Icon name="forward" class="h-7 w-7" /><span class="text-[10px]">{{ settings.skipForward }}</span>
           </button>
           <button class="ctrl" aria-label="Next chapter" @click="player.nextChapter()"><Icon name="next" class="h-6 w-6" /></button>
         </div>
@@ -81,16 +85,41 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <Icon name="bookmark" class="h-4 w-4" /> Bookmark
           </button>
         </div>
+        <p v-if="player.fromDownload" class="text-xs text-accent">{{ player.isLocalSession ? 'Playing offline. Progress uploads when you reconnect.' : 'Playing from your download' }}</p>
+        <div v-if="player.upNext" class="flex w-full max-w-md items-center gap-3 rounded-xl bg-ink-900/80 p-3 text-sm">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs text-ink-500">Finished. Up next in the series</p>
+            <p class="truncate font-medium">{{ player.upNext.media.metadata.title }}</p>
+          </div>
+          <button class="rounded-full bg-accent px-4 py-1.5 font-medium text-ink-950 hover:bg-accent-strong" @click="player.playUpNext()">Play</button>
+        </div>
         <p v-if="player.error" class="text-xs text-red-400">{{ player.error }}</p>
       </div>
 
       <!-- Chapters and bookmarks -->
-      <div v-if="player.chapters.length || bookmarks.length" class="flex min-h-0 flex-col lg:h-[70vh] lg:w-1/2">
+      <div class="flex min-h-0 flex-col lg:h-[70vh] lg:w-1/2">
         <div class="mb-2 flex gap-1 text-sm">
-          <button class="tab" :class="{ 'tab-active': tab === 'chapters' }" @click="tab = 'chapters'">Chapters</button>
+          <button v-if="player.chapters.length" class="tab" :class="{ 'tab-active': tab === 'chapters' }" @click="tab = 'chapters'">Chapters</button>
           <button v-if="!isEpisode" class="tab" :class="{ 'tab-active': tab === 'bookmarks' }" @click="tab = 'bookmarks'">Bookmarks ({{ bookmarks.length }})</button>
+          <button class="tab" :class="{ 'tab-active': tab === 'queue' }" @click="tab = 'queue'">Up next ({{ queue.items.length }})</button>
         </div>
-        <ol v-if="tab === 'chapters'" class="divide-y divide-ink-800/70 overflow-y-auto rounded-xl bg-ink-900/60">
+        <ul v-if="tab === 'queue'" class="divide-y divide-ink-800/70 overflow-y-auto rounded-xl bg-ink-900/60">
+          <li v-if="!queue.items.length" class="px-4 py-3 text-sm text-ink-500">Nothing queued. Use "Add to queue" on a book or episode.</li>
+          <li v-for="(q, i) in queue.items" :key="q.itemId + (q.episodeId ?? '')" class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-ink-800">
+            <img v-if="q.cover" :src="q.cover" alt="" class="h-9 w-9 shrink-0 rounded object-cover" />
+            <button class="min-w-0 flex-1 text-left" @click="queue.remove(i), player.playEntry(q)">
+              <p class="truncate">{{ q.title }}</p>
+              <p class="truncate text-xs text-ink-500">{{ q.subtitle }}</p>
+            </button>
+            <button class="text-ink-500 hover:text-ink-100 disabled:opacity-30" :disabled="i === 0" aria-label="Move up" @click="queue.move(i, -1)"><Icon name="up" class="h-4 w-4" /></button>
+            <button class="text-ink-500 hover:text-ink-100 disabled:opacity-30" :disabled="i === queue.items.length - 1" aria-label="Move down" @click="queue.move(i, 1)"><Icon name="down" class="h-4 w-4" /></button>
+            <button class="text-ink-500 hover:text-red-300" aria-label="Remove from queue" @click="queue.remove(i)"><Icon name="close" class="h-4 w-4" /></button>
+          </li>
+          <li v-if="queue.items.length > 1" class="px-3 py-2 text-right">
+            <button class="text-xs text-ink-500 hover:text-red-300" @click="queue.clear()">Clear queue</button>
+          </li>
+        </ul>
+        <ol v-else-if="tab === 'chapters'" class="divide-y divide-ink-800/70 overflow-y-auto rounded-xl bg-ink-900/60">
           <li v-for="ch in player.chapters" :key="ch.id">
             <button
               class="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-ink-800"

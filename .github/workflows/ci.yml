@@ -23,3 +23,25 @@ jobs:
       - run: npm run build
       - name: Build the Docker image
         run: docker build -t shelf:ci .
+
+  e2e:
+    # Runs the Playwright tests against a disposable Audiobookshelf server with generated sample audio.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start a test Audiobookshelf server
+        run: bash e2e/start-abs.sh
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - name: Keep the report when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

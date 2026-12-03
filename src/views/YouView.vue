@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { abs } from '@/api/abs'
+import type { ListeningStats } from '@/api/types'
+import { formatDuration } from '@/lib/format'
+import { online } from '@/lib/network'
+import { useAuth } from '@/stores/auth'
+import { usePlayer } from '@/stores/player'
+import { useSettings } from '@/stores/settings'
+
+const auth = useAuth()
+const player = usePlayer()
+const { settings, reset } = useSettings()
+const router = useRouter()
+
+const stats = ref<ListeningStats | null>(null)
+const statsError = ref<string | null>(null)
+const showTable = ref(false)
+const hovered = ref<number | null>(null)
+
+onMounted(async () => {
+  if (!online.value) return
+  try {
+    stats.value = await abs.listeningStats()
+  } catch (e) {
+    statsError.value = e instanceof Error ? e.message : String(e)
+  }
+})
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** The last 14 days, oldest first. */
+const days = computed(() => {
+  const out: { key: string; label: string; short: string; secs: number }[] = []
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const key = dayKey(d)
+    out.push({
+      key,
+      label: d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }),
+      short: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
+      secs: stats.value?.days[key] ?? 0
+    })
+  }
+  return out
+})
+const week = computed(() => days.value.slice(-7).reduce((t, d) => t + d.secs, 0))
+const max = computed(() => Math.max(...days.value.map((d) => d.secs), 60))
+const hm = (secs: number) => (secs < 60 ? (secs ? '<1m' : '0m') : formatDuration(secs))
+/** Centre the tooltip over its bar, but keep it inside the chart at either end. */
+function tooltipStyle(i: number) {
+  const n = days.value.length
+  if (i < 3) return { left: `${(i / n) * 100}%` }
+  if (i >= n - 3) return { right: `${((n - 1 - i) / n) * 100}%` }
+  return { left: `${((i + 0.5) / n) * 100}%`, translate: '-50% -100%' }
+}
+const recent = computed(() => (stats.value?.recentSessions ?? []).slice(0, 8))
+
+const SKIP_BACK = [5, 10, 15, 30]
+const SKIP_FORWARD = [10, 15, 30, 45, 60]
+const RATES = [0.75, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2]
+
+async function logout() {
+  await player.stop()
+  await auth.logout()
+  router.push({ name: 'login' })
+}
+</script>
+
+<template>
+  <div class="mx-auto max-w-4xl space-y-10 p-5 lg:p-10">
+    <header class="flex items-end justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-semibold">{{ auth.user?.username }}</h1>
+        <p class="text-sm text-ink-500">Stats and settings<template v-if="auth.serverVersion"> · server v{{ auth.serverVersion }}</template></p>
+      </div>
+      <button class="rounded-full border border-ink-700 px-4 py-2 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100" @click="logout">Log out</button>
+    </header>
+
+    <section class="space-y-5" aria-labelledby="stats-h">
+      <h2 id="stats-h" class="text-xl font-semibold">Listening</h2>
+      <p v-if="!online" class="text-ink-500">Stats need a connection to your server.</p>
+      <p v-else-if="statsError" class="text-red-300">{{ statsError }}</p>
+      <p v-else-if="!stats" class="text-ink-500">Loading…</p>
+      <template v-else>
+        <dl class="grid grid-cols-3 gap-3">
+          <div v-for="t in [{ k: 'Today', v: stats.today }, { k: 'Last 7 days', v: week }, { k: 'All time', v: stats.totalTime }]" :key="t.k" class="rounded-xl bg-ink-900 p-4">
+            <dt class="text-xs text-ink-500">{{ t.k }}</dt>
+            <dd class="mt-1 text-2xl font-semibold tabular-nums">{{ hm(t.v) }}</dd>
+          </div>
+        </dl>
+
+        <figure class="rounded-xl bg-ink-900 p-4">
+          <figcaption class="mb-3 flex items-center justify-between text-sm">
+            <span class="text-ink-300">Time listened per day, last 14 days</span>
+            <button class="text-xs text-ink-500 underline-offset-2 hover:text-ink-100 hover:underline" @click="showTable = !showTable">{{ showTable ? 'Show chart' : 'Show as table' }}</button>
+          </figcaption>
+          <div v-if="!showTable" class="relative" @mouseleave="hovered = null">
+            <div class="flex h-40 items-end gap-[2px] border-b border-ink-700" role="img" :aria-label="`Bar chart of time listened per day; most was ${hm(max)}.`">
+              <div
+                v-for="(d, i) in days"
+                :key="d.key"
+                class="flex h-full flex-1 cursor-default items-end justify-center"
+                @mouseenter="hovered = i"
+                @focus="hovered = i"
+                @blur="hovered = null"
+                tabindex="0"
+                :aria-label="`${d.label}: ${hm(d.secs)}`"
+              >
+                <div class="w-full max-w-6 rounded-t bg-accent transition-opacity" :class="{ 'opacity-60': hovered !== null && hovered !== i }" :style="{ height: d.secs ? `max(2px, ${(d.secs / max) * 100}%)` : '0' }" />
+              </div>
+            </div>
+            <div class="mt-1 flex gap-[2px] text-center text-[10px] text-ink-500">
+              <span v-for="d in days" :key="d.key" class="flex-1">{{ d.short }}</span>
+            </div>
+            <div
+              v-if="hovered !== null"
+              class="pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-md bg-ink-800 px-2 py-1 text-xs whitespace-nowrap shadow-lg"
+              :style="tooltipStyle(hovered)"
+            >
+              <span class="text-ink-300">{{ days[hovered].label }}</span> · <span class="font-medium text-ink-100">{{ hm(days[hovered].secs) }}</span>
+            </div>
+          </div>
+          <table v-else class="w-full text-sm">
+            <thead><tr class="text-left text-ink-500"><th class="py-1 font-normal">Day</th><th class="py-1 text-right font-normal">Listened</th></tr></thead>
+            <tbody>
+              <tr v-for="d in [...days].reverse()" :key="d.key" class="border-t border-ink-800"><td class="py-1">{{ d.label }}</td><td class="py-1 text-right tabular-nums">{{ hm(d.secs) }}</td></tr>
+            </tbody>
+          </table>
+        </figure>
+
+        <div v-if="recent.length">
+          <h3 class="mb-2 text-sm font-medium text-ink-300">Recent sessions</h3>
+          <ul class="divide-y divide-ink-800 rounded-xl bg-ink-900 text-sm">
+            <li v-for="s in recent" :key="s.id" class="flex items-center gap-3 px-4 py-2.5">
+              <RouterLink :to="{ name: 'item', params: { id: s.libraryItemId } }" class="min-w-0 flex-1 truncate hover:text-accent">
+                {{ s.displayTitle }} <span class="text-ink-500">· {{ s.displayAuthor }}</span>
+              </RouterLink>
+              <span class="shrink-0 text-ink-500 tabular-nums">{{ hm(s.timeListening) }}</span>
+              <span class="hidden shrink-0 text-xs text-ink-500 sm:inline">{{ new Date(s.updatedAt).toLocaleDateString() }}</span>
+            </li>
+          </ul>
+        </div>
+      </template>
+    </section>
+
+    <section class="space-y-4" aria-labelledby="settings-h">
+      <div class="flex items-baseline justify-between">
+        <h2 id="settings-h" class="text-xl font-semibold">Playback settings</h2>
+        <button class="text-xs text-ink-500 hover:text-ink-100" @click="reset">Reset to defaults</button>
+      </div>
+      <p class="text-sm text-ink-500">Saved on this device.</p>
+      <div class="divide-y divide-ink-800 rounded-xl bg-ink-900">
+        <label class="setting">
+          <span>Skip back</span>
+          <select v-model.number="settings.skipBack" class="field" data-testid="skip-back">
+            <option v-for="s in SKIP_BACK" :key="s" :value="s">{{ s }} seconds</option>
+          </select>
+        </label>
+        <label class="setting">
+          <span>Skip forward</span>
+          <select v-model.number="settings.skipForward" class="field" data-testid="skip-forward">
+            <option v-for="s in SKIP_FORWARD" :key="s" :value="s">{{ s }} seconds</option>
+          </select>
+        </label>
+        <label class="setting">
+          <span>Playback speed</span>
+          <select :value="player.rate" class="field" @change="player.setRate(Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="r in RATES" :key="r" :value="r">{{ r }}×</option>
+          </select>
+        </label>
+        <label class="setting">
+          <span>
+            Play the next item in the queue automatically
+            <small class="block text-ink-500">When something finishes and your Up next queue isn't empty.</small>
+          </span>
+          <input v-model="settings.autoplayQueue" type="checkbox" class="h-5 w-5 accent-accent" />
+        </label>
+        <label class="setting">
+          <span>
+            When a book in a series finishes
+            <small class="block text-ink-500">Used when nothing is queued.</small>
+          </span>
+          <select v-model="settings.seriesNext" class="field">
+            <option value="ask">Offer the next book</option>
+            <option value="play">Play the next book</option>
+            <option value="off">Do nothing</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+@reference '../styles.css';
+.setting {
+  @apply flex items-center justify-between gap-4 px-4 py-3 text-sm;
+}
+.field {
+  @apply rounded-md bg-ink-800 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent/60;
+}
+</style>

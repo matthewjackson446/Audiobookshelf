@@ -1,5 +1,24 @@
 import { get, post, request } from './client'
-import type { Author, AuthorDetail, Bookmark, Library, LibraryItem, LoginResponse, Paged, PlaybackSession, Series, Shelf } from './types'
+import type {
+  Author,
+  AuthorDetail,
+  Bookmark,
+  Collection,
+  FilterData,
+  Library,
+  LibraryItem,
+  ListeningStats,
+  LoginResponse,
+  Paged,
+  PlaybackSession,
+  Playlist,
+  RecentEpisode,
+  Series,
+  Shelf
+} from './types'
+
+/** UTF-8 safe base64, as the server's filter values use. */
+const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 
 const DEVICE_ID_KEY = 'shelf.deviceId'
 
@@ -23,8 +42,10 @@ export const abs = {
 
   personalized: (libraryId: string) => get<Shelf[]>(`/api/libraries/${libraryId}/personalized?limit=12&include=rssfeed,numEpisodesIncomplete`),
 
-  libraryItems: (libraryId: string, page: number, limit: number, sort = 'media.metadata.title', desc = false) => {
+  /** filter is "group.value" (e.g. genres.Fantasy); the value is base64-encoded as the server expects. */
+  libraryItems: (libraryId: string, page: number, limit: number, sort = 'media.metadata.title', desc = false, filter?: { group: string; value: string }) => {
     const q = new URLSearchParams({ limit: String(limit), page: String(page), sort, desc: desc ? '1' : '0', minified: '1', include: 'progress' })
+    if (filter) q.set('filter', `${filter.group}.${b64(filter.value)}`)
     return get<Paged<LibraryItem>>(`/api/libraries/${libraryId}/items?${q}`)
   },
 
@@ -41,7 +62,7 @@ export const abs = {
   /** Books in a series, in series order. The server's filter value is the base64 series id. */
   seriesBooks: (libraryId: string, seriesId: string) =>
     get<Paged<LibraryItem>>(
-      `/api/libraries/${libraryId}/items?filter=series.${encodeURIComponent(btoa(seriesId))}&sort=item.media.metadata.series.sequence&minified=1&include=progress&limit=200`
+      `/api/libraries/${libraryId}/items?filter=series.${encodeURIComponent(b64(seriesId))}&sort=item.media.metadata.series.sequence&minified=1&include=progress&limit=200`
     ),
 
   authors: (libraryId: string) => get<{ authors: Author[] }>(`/api/libraries/${libraryId}/authors`).then((r) => r.authors),
@@ -79,7 +100,27 @@ export const abs = {
     request<unknown>(`/api/session/${sessionId}/close`, { method: 'POST', body: sync, keepalive: true }),
 
   markFinished: (itemId: string, isFinished: boolean, episodeId?: string | null) =>
-    request<unknown>(`/api/me/progress/${itemId}${episodeId ? `/${episodeId}` : ''}`, { method: 'PATCH', body: { isFinished } })
+    request<unknown>(`/api/me/progress/${itemId}${episodeId ? `/${episodeId}` : ''}`, { method: 'PATCH', body: { isFinished } }),
+
+  /** Set progress directly (used to upload progress made while offline). */
+  updateProgress: (itemId: string, episodeId: string | null, p: { currentTime: number; duration: number; isFinished: boolean }) =>
+    request<unknown>(`/api/me/progress/${itemId}${episodeId ? `/${episodeId}` : ''}`, {
+      method: 'PATCH',
+      body: { ...p, progress: p.duration ? Math.min(1, p.currentTime / p.duration) : 0 }
+    }),
+
+  recentEpisodes: (libraryId: string, limit = 50) =>
+    get<{ episodes: RecentEpisode[] }>(`/api/libraries/${libraryId}/recent-episodes?limit=${limit}`).then((r) => r.episodes),
+
+  filterData: (libraryId: string) => get<FilterData>(`/api/libraries/${libraryId}/filterdata`),
+
+  collections: (libraryId: string) => get<Paged<Collection>>(`/api/libraries/${libraryId}/collections?limit=200`).then((r) => r.results),
+  collection: (id: string) => get<Collection>(`/api/collections/${id}`),
+
+  playlists: (libraryId: string) => get<Paged<Playlist>>(`/api/libraries/${libraryId}/playlists?limit=200`).then((r) => r.results),
+  playlist: (id: string) => get<Playlist>(`/api/playlists/${id}`),
+
+  listeningStats: () => get<ListeningStats>('/api/me/listening-stats')
 }
 
 function playableMimeTypes() {

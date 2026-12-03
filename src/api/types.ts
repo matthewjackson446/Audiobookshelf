@@ -76,9 +76,18 @@ export interface PodcastEpisode {
   id: string
   title: string
   description?: string
-  publishedAt?: number
+  publishedAt?: number | null
   duration?: number
-  audioFile?: { duration: number }
+  size?: number
+  audioFile?: { duration: number; metadata?: { size?: number } }
+  /** On expanded items: the playable track, with a downloadable contentUrl. */
+  audioTrack?: AudioTrack
+}
+
+/** An episode from /recent-episodes, carrying its podcast. */
+export interface RecentEpisode extends PodcastEpisode {
+  libraryItemId: string
+  podcast: { metadata: { title: string }; coverPath?: string | null }
 }
 
 export interface BookMetadata {
@@ -109,6 +118,8 @@ export interface LibraryItem {
     metadata: BookMetadata
     chapters?: Chapter[]
     episodes?: PodcastEpisode[]
+    /** On expanded items: the audio files in play order, each with a downloadable contentUrl. */
+    tracks?: AudioTrack[]
   }
   userMediaProgress?: MediaProgress | null
   /** Present on items returned in shelves for podcast episodes. */
@@ -136,6 +147,53 @@ export interface AudioTrack {
   title: string
   contentUrl: string
   mimeType: string
+  metadata?: { size?: number }
+}
+
+export interface Collection {
+  id: string
+  libraryId: string
+  name: string
+  description?: string | null
+  books: LibraryItem[]
+}
+
+export interface PlaylistItem {
+  libraryItemId: string
+  episodeId?: string | null
+  libraryItem: LibraryItem
+  episode?: PodcastEpisode | null
+}
+
+export interface Playlist {
+  id: string
+  libraryId: string
+  name: string
+  description?: string | null
+  items: PlaylistItem[]
+}
+
+export interface FilterData {
+  genres: string[]
+  narrators: string[]
+  tags: string[]
+}
+
+export interface ListeningStats {
+  totalTime: number
+  today: number
+  /** Seconds listened per day, keyed YYYY-MM-DD. */
+  days: Record<string, number>
+  items: Record<string, { id: string; timeListening: number; mediaMetadata?: { title?: string } }>
+  recentSessions: {
+    id: string
+    libraryItemId: string
+    episodeId?: string | null
+    displayTitle: string
+    displayAuthor: string
+    timeListening: number
+    updatedAt: number
+  }[]
 }
 
 export interface PlaybackSession {

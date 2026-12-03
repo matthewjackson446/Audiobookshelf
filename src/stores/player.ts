@@ -2,20 +2,34 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type Hls from 'hls.js'
 import { abs } from '@/api/abs'
+import { isNetworkError } from '@/api/client'
 import type { LibraryItem, PlaybackSession } from '@/api/types'
 import { useAuth } from './auth'
+import { useDownloads, type Download } from './downloads'
+import { usePendingProgress } from './pendingProgress'
+import { useQueue, type QueueEntry } from './queue'
+import { useSettings } from './settings'
 
 const RATE_KEY = 'shelf.playbackRate'
 const PLAY_METHOD_DIRECT = 0
+const LOCAL_PREFIX = 'local:'
 
 /**
  * Plays an Audiobookshelf playback session in an <audio> element.
  *
  * Direct play: the item's files are played one by one, and the "book time" is
  * track.startOffset + audio.currentTime. Transcoded sessions are one HLS stream.
+ * Downloaded items play from Cache Storage. When the server can't be reached they get a
+ * local session, and their progress is saved for upload later.
  * Progress is synced like the official client: first after 20 s of listening, then every 10 s.
  */
 export const usePlayer = defineStore('player', () => {
+  const auth = useAuth()
+  const downloads = useDownloads()
+  const pending = usePendingProgress()
+  const queue = useQueue()
+  const { settings } = useSettings()
+
   const session = shallowRef<PlaybackSession | null>(null)
   const playing = ref(false)
   const loading = ref(false)
@@ -24,8 +38,12 @@ export const usePlayer = defineStore('player', () => {
   const error = ref<string | null>(null)
   /** Full-screen player open (phones always use it; desktop opens it from the bar). */
   const expanded = ref(false)
+  /** Playing from a download rather than streaming. */
+  const fromDownload = ref(false)
+  /** Offered when a series book finishes and nothing is queued. */
+  const upNext = shallowRef<LibraryItem | null>(null)
 
-  // Sleep timer: either a fixed end time, or the end of the chapter that was playing when it was set.
+  // Sleep timer: minutes left (counted only while playing), or the end of the chapter it was set in.
   const sleep = ref<{ kind: 'time'; left: number } | { kind: 'chapter'; at: number } | null>(null)
   const sleepRemaining = ref(0)
 
@@ -35,6 +53,8 @@ export const usePlayer = defineStore('player', () => {
   let trackIndex = 0
   let isHls = false
   let pendingSeek: number | null = null
+  let objectUrl: string | null = null
+  let download: Download | null = null
 
   let tick: number | undefined
   let lastTick = 0
@@ -44,6 +64,7 @@ export const usePlayer = defineStore('player', () => {
   const duration = computed(() => session.value?.duration ?? 0)
   const chapters = computed(() => session.value?.chapters ?? [])
   const currentChapter = computed(() => chapters.value.find((c) => currentTime.value >= c.start && currentTime.value < c.end) ?? null)
+  const isLocalSession = computed(() => !!session.value?.id.startsWith(LOCAL_PREFIX))
   const track = () => session.value?.audioTracks[trackIndex]
 
   function bookTime() {
@@ -51,25 +72,31 @@ export const usePlayer = defineStore('player', () => {
     return isHls ? audio.currentTime : (track()?.startOffset ?? 0) + audio.currentTime
   }
 
-  function trackUrl(index: number) {
+  /** Where a track's audio comes from: the download, or the server's session URL. */
+  async function trackSrc(index: number) {
     const s = session.value!
     const t = s.audioTracks[index]
+    if (download) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      objectUrl = await downloads.fileObjectUrl(download.key, t.index)
+      if (objectUrl) return objectUrl
+    }
     return t.contentUrl.startsWith('/hls') ? t.contentUrl : `/public/session/${s.id}/track/${t.index}`
   }
 
-  function loadTrackAt(time: number, autoplay: boolean) {
+  async function loadTrackAt(time: number, autoplay: boolean) {
     const s = session.value!
     const idx = s.audioTracks.findIndex((t) => time >= t.startOffset && time < t.startOffset + t.duration)
     trackIndex = idx >= 0 ? idx : 0
     pendingSeek = Math.max(0, time - s.audioTracks[trackIndex].startOffset)
-    audio.src = trackUrl(trackIndex)
+    audio.src = await trackSrc(trackIndex)
     audio.load()
     if (autoplay) audio.play().catch(() => {})
   }
 
   // hls.js is only needed for transcoded sessions, so it is loaded on demand.
   async function loadHls(time: number, autoplay: boolean) {
-    const url = trackUrl(0)
+    const url = session.value!.audioTracks[0].contentUrl
     const { default: Hls } = await import('hls.js')
     if (!Hls.isSupported()) {
       audio.src = url
@@ -77,7 +104,6 @@ export const usePlayer = defineStore('player', () => {
       if (autoplay) audio.play().catch(() => {})
       return
     }
-    const auth = useAuth()
     hls = new Hls({
       startPosition: time,
       xhrSetup: (xhr) => {
@@ -91,29 +117,74 @@ export const usePlayer = defineStore('player', () => {
     })
   }
 
-  async function play(itemId: string, episodeId?: string | null) {
-    if (session.value?.libraryItemId === itemId && (session.value.episodeId ?? null) === (episodeId ?? null)) {
-      return toggle()
+  /** A session built from a download, for when the server can't be reached. */
+  function localSession(d: Download): PlaybackSession {
+    const saved = pending.latest(d.itemId, d.episodeId)
+    const startAt = saved && !saved.isFinished ? saved.currentTime : 0
+    return {
+      id: LOCAL_PREFIX + d.key,
+      libraryItemId: d.itemId,
+      episodeId: d.episodeId,
+      displayTitle: d.title,
+      displayAuthor: d.author,
+      duration: d.duration,
+      currentTime: startAt,
+      playMethod: PLAY_METHOD_DIRECT,
+      audioTracks: d.tracks,
+      chapters: d.chapters,
+      libraryItem: d.item
+    }
+  }
+
+  async function play(itemId: string, episodeId?: string | null, startAt?: number) {
+    episodeId ??= null
+    if (session.value?.libraryItemId === itemId && (session.value.episodeId ?? null) === episodeId) {
+      if (startAt !== undefined) seek(startAt)
+      else toggle()
+      return
     }
     await stop()
     loading.value = true
     error.value = null
+    upNext.value = null
+    queue.drop(itemId, episodeId)
+    download = downloads.get(itemId, episodeId) ?? null
     try {
-      const s = await abs.play(itemId, episodeId)
+      let s: PlaybackSession
+      try {
+        s = await abs.play(itemId, episodeId)
+      } catch (e) {
+        if (!download || !isNetworkError(e)) throw e
+        s = localSession(download)
+      }
       session.value = s
-      currentTime.value = s.currentTime
-      isHls = s.playMethod !== PLAY_METHOD_DIRECT
+      fromDownload.value = !!download
+      // A download is always played directly; otherwise follow the server's choice.
+      isHls = !download && s.playMethod !== PLAY_METHOD_DIRECT
+      const start = startAt ?? s.currentTime
+      currentTime.value = start
       lastSyncTime = 0
       listenedSinceSync = 0
-      if (isHls) await loadHls(s.currentTime, true)
-      else loadTrackAt(s.currentTime, true)
+      if (isHls) await loadHls(start, true)
+      else await loadTrackAt(start, true)
       setMediaSession()
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = isNetworkError(e) ? "Can't reach the server. Download this to listen offline." : e instanceof Error ? e.message : String(e)
       session.value = null
     } finally {
       loading.value = false
     }
+  }
+
+  function playEntry(entry: QueueEntry) {
+    return play(entry.itemId, entry.episodeId)
+  }
+
+  /** Replace the queue with these entries and start the first. */
+  function playAll(entries: QueueEntry[]) {
+    if (!entries.length) return
+    queue.replace(entries.slice(1))
+    return playEntry(entries[0])
   }
 
   function toggle() {
@@ -141,11 +212,13 @@ export const usePlayer = defineStore('player', () => {
   }
 
   const jump = (seconds: number) => seek(bookTime() + seconds)
+  const skipBack = () => jump(-settings.skipBack)
+  const skipForward = () => jump(settings.skipForward)
 
   /** Previous chapter, or the start of this one if more than 3 s in. */
   function prevChapter() {
     const ch = currentChapter.value
-    if (!ch) return jump(-30)
+    if (!ch) return skipBack()
     const i = chapters.value.indexOf(ch)
     if (currentTime.value - ch.start > 3 || i === 0) seek(ch.start)
     else seek(chapters.value[i - 1].start)
@@ -153,7 +226,7 @@ export const usePlayer = defineStore('player', () => {
 
   function nextChapter() {
     const ch = currentChapter.value
-    if (!ch) return jump(30)
+    if (!ch) return skipForward()
     const next = chapters.value[chapters.value.indexOf(ch) + 1]
     if (next) seek(next.start)
   }
@@ -185,7 +258,6 @@ export const usePlayer = defineStore('player', () => {
   async function addBookmark(title?: string) {
     const s = session.value
     if (!s || s.episodeId) return
-    const auth = useAuth()
     const time = Math.floor(bookTime())
     if (auth.bookmarksFor(s.libraryItemId).some((b) => b.time === time)) return
     const name = title || `${currentChapter.value?.title ?? s.displayTitle} · ${new Date().toLocaleDateString()}`
@@ -196,7 +268,6 @@ export const usePlayer = defineStore('player', () => {
   }
 
   async function removeBookmark(itemId: string, time: number) {
-    const auth = useAuth()
     await abs.removeBookmark(itemId, time)
     auth.setBookmarks((auth.user?.bookmarks ?? []).filter((b) => !(b.libraryItemId === itemId && b.time === time)))
   }
@@ -205,7 +276,6 @@ export const usePlayer = defineStore('player', () => {
   const resumeItem = shallowRef<LibraryItem | null>(null)
   const resumeDismissed = ref(sessionStorage.getItem('shelf.resumeDismissed'))
   async function loadResume() {
-    const auth = useAuth()
     const latest = [...(auth.user?.mediaProgress ?? [])]
       .filter((p) => !p.isFinished && p.progress > 0 && !p.episodeId)
       .sort((a, b) => b.lastUpdate - a.lastUpdate)[0]
@@ -214,7 +284,7 @@ export const usePlayer = defineStore('player', () => {
       return
     }
     if (resumeItem.value?.id === latest.libraryItemId) return
-    resumeItem.value = await abs.item(latest.libraryItemId).catch(() => null)
+    resumeItem.value = await abs.item(latest.libraryItemId).catch(() => downloads.get(latest.libraryItemId)?.item ?? null)
   }
   function dismissResume() {
     if (!resumeItem.value) return
@@ -229,6 +299,12 @@ export const usePlayer = defineStore('player', () => {
     localStorage.setItem(RATE_KEY, String(r))
   }
 
+  function saveLocally(time: number, finished = false) {
+    const s = session.value
+    if (!s) return
+    pending.save({ itemId: s.libraryItemId, episodeId: s.episodeId ?? null, currentTime: time, duration: s.duration, isFinished: finished })
+  }
+
   function sync(force = false) {
     const s = session.value
     if (!s) return
@@ -237,7 +313,11 @@ export const usePlayer = defineStore('player', () => {
     const listened = Math.floor(listenedSinceSync)
     lastSyncTime = time
     listenedSinceSync -= listened
-    abs.syncSession(s.id, time, listened).catch((e) => console.warn('Progress sync failed', e))
+    if (isLocalSession.value) return saveLocally(time)
+    abs.syncSession(s.id, time, listened).catch((e) => {
+      console.warn('Progress sync failed', e)
+      if (isNetworkError(e)) saveLocally(time)
+    })
   }
 
   function startTick() {
@@ -266,13 +346,53 @@ export const usePlayer = defineStore('player', () => {
     hls = null
     audio.removeAttribute('src')
     audio.load()
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    objectUrl = null
+    download = null
+    fromDownload.value = false
     playing.value = false
     if (s) {
       const listened = Math.floor(listenedSinceSync)
       session.value = null
-      await abs.closeSession(s.id, listened > 0 ? { currentTime: currentTime.value, timeListened: listened } : undefined).catch(() => {})
+      if (!s.id.startsWith(LOCAL_PREFIX)) {
+        await abs.closeSession(s.id, listened > 0 ? { currentTime: currentTime.value, timeListened: listened } : undefined).catch(() => {})
+      }
     }
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+  }
+
+  /** The book or episode reached its end: mark it finished, then continue with the queue or the series. */
+  async function finished() {
+    const s = session.value
+    if (!s) return
+    currentTime.value = s.duration
+    sync(true)
+    if (isLocalSession.value) saveLocally(s.duration, true)
+    else abs.markFinished(s.libraryItemId, true, s.episodeId).catch(() => saveLocally(s.duration, true))
+
+    if (settings.autoplayQueue && queue.items.length) {
+      await playEntry(queue.shift())
+      return
+    }
+    if (s.episodeId || settings.seriesNext === 'off' || isLocalSession.value) return
+    const next = await nextInSeries(s.libraryItem).catch(() => null)
+    if (!next) return
+    if (settings.seriesNext === 'play') await play(next.id)
+    else upNext.value = next
+  }
+
+  async function nextInSeries(item: LibraryItem) {
+    const series = item.media.metadata.series?.[0]
+    if (!series) return null
+    const books = (await abs.seriesBooks(item.libraryId, series.id)).results
+    const i = books.findIndex((b) => b.id === item.id)
+    return books.slice(i + 1).find((b) => !auth.progressFor(b.id)?.isFinished) ?? null
+  }
+
+  function playUpNext() {
+    const next = upNext.value
+    upNext.value = null
+    if (next) return play(next.id)
   }
 
   // <audio> events
@@ -297,21 +417,20 @@ export const usePlayer = defineStore('player', () => {
   audio.addEventListener('ratechange', () => {
     if (audio.playbackRate !== rate.value) audio.playbackRate = rate.value
   })
-  audio.addEventListener('ended', () => {
+  audio.addEventListener('ended', async () => {
     const s = session.value
     if (!s) return
     if (!isHls && trackIndex < s.audioTracks.length - 1) {
       trackIndex++
       pendingSeek = 0
-      audio.src = trackUrl(trackIndex)
+      audio.src = await trackSrc(trackIndex)
       audio.play().catch(() => {})
     } else {
-      currentTime.value = s.duration
-      sync(true)
+      finished()
     }
   })
   audio.addEventListener('error', () => {
-    if (session.value) error.value = 'The audio could not be played.'
+    if (session.value && audio.getAttribute('src')) error.value = 'The audio could not be played.'
   })
 
   // Save progress when the tab is closed.
@@ -331,10 +450,10 @@ export const usePlayer = defineStore('player', () => {
     const ms = navigator.mediaSession
     ms.setActionHandler('play', () => audio.play())
     ms.setActionHandler('pause', () => audio.pause())
-    ms.setActionHandler('seekbackward', () => jump(-10))
-    ms.setActionHandler('seekforward', () => jump(30))
-    ms.setActionHandler('previoustrack', () => jump(-10))
-    ms.setActionHandler('nexttrack', () => jump(30))
+    ms.setActionHandler('seekbackward', skipBack)
+    ms.setActionHandler('seekforward', skipForward)
+    ms.setActionHandler('previoustrack', skipBack)
+    ms.setActionHandler('nexttrack', skipForward)
     ms.setActionHandler('seekto', (d) => d.seekTime != null && seek(d.seekTime))
   }
 
@@ -347,15 +466,22 @@ export const usePlayer = defineStore('player', () => {
     rate,
     error,
     expanded,
+    fromDownload,
+    isLocalSession,
+    upNext,
     chapters,
     currentChapter,
     sleep,
     sleepRemaining,
     resumeItem,
     play,
+    playEntry,
+    playAll,
     toggle,
     seek,
     jump,
+    skipBack,
+    skipForward,
     prevChapter,
     nextChapter,
     setRate,
@@ -364,6 +490,7 @@ export const usePlayer = defineStore('player', () => {
     removeBookmark,
     loadResume,
     dismissResume,
+    playUpNext,
     stop
   }
 })
