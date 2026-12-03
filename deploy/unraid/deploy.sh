@@ -21,6 +21,10 @@ fi
 SHELF_APPDATA="${SHELF_APPDATA:-/mnt/user/appdata}"
 SHELF_PORT="${SHELF_PORT:-13380}"
 TZ="${TZ:-UTC}"
+# The GitHub repository for the web app's "Get the app" links: this checkout's origin unless set.
+if [ -z "${SHELF_RELEASES_REPO+x}" ]; then
+  SHELF_RELEASES_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
+fi
 SSH_OPTS=(-o BatchMode=yes)
 [ -n "${SHELF_KEY:-}" ] && SSH_OPTS+=(-i "$SHELF_KEY")
 ssh_t() { ssh "${SSH_OPTS[@]}" "$SHELF_HOST" "$@"; }
@@ -36,7 +40,7 @@ echo "Sending $SHA to $SHELF_HOST:$SRC"
 ssh_t "mkdir -p '$SRC' '$APP'"
 git archive --format=tar HEAD | ssh_t "tar -x -C '$SRC'"
 ssh_t "cp '$SRC/deploy/unraid/docker-compose.yml' '$APP/docker-compose.yml' && printf '%s\n' \
-  'SHELF_SRC=$SRC' 'SHELF_VERSION=$SHA' 'SHELF_PORT=$SHELF_PORT' 'ABS_UPSTREAM=$ABS_UPSTREAM' 'TZ=$TZ' > '$APP/.env'"
+  'SHELF_SRC=$SRC' 'SHELF_VERSION=$SHA' 'SHELF_PORT=$SHELF_PORT' 'ABS_UPSTREAM=$ABS_UPSTREAM' 'TZ=$TZ' 'SHELF_RELEASES_REPO=$SHELF_RELEASES_REPO' > '$APP/.env'"
 
 echo "Building and starting"
 ssh_t "cd '$APP' && docker compose up -d --build --remove-orphans && docker compose ps"

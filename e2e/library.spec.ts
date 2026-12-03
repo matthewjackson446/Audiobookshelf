@@ -62,3 +62,11 @@ test('stats and settings page', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await expect(page.getByTestId('skip-back')).toHaveValue('10')
 })
+
+test('links to the Windows and Android apps from the latest release', async ({ page }) => {
+  await page.goto('/you')
+  const apps = page.getByTestId('get-apps')
+  await expect(apps.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', 'https://github.com/example/shelf/releases/latest/download/Shelf-android.apk')
+  await expect(apps.getByRole('link', { name: 'Download installer' })).toHaveAttribute('href', 'https://github.com/example/shelf/releases/latest/download/Shelf-windows-installer.exe')
+  await expect(apps).toContainText('http://localhost:4173')
+})

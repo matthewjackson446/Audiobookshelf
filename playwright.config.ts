@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173/signin',
-    env: { ABS_SERVER: abs.url },
+    env: { ABS_SERVER: abs.url, VITE_RELEASES_REPO: 'example/shelf' },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000
   }

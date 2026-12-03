@@ -148,6 +148,12 @@ restarts into the new version. On Android, Update downloads the APK and opens An
 Android asks you to allow installs from Shelf. Android only accepts the update if it's signed with the same key as the
 installed app. The feed is read without signing in, so the repository (or at least its releases) must be public.
 
+**Getting the apps:** the You page in the browser has a "Shelf apps" section with download links to the latest
+release (`Shelf-android.apk` and `Shelf-windows-installer.exe`, published under those names with every release).
+The links point at the GitHub repository the web app was built for: release images set it automatically,
+`deploy.sh` uses this checkout's `origin`, and other builds take `SHELF_RELEASES_REPO` (Docker build arg) or
+`VITE_RELEASES_REPO` (`.env.local`). Without one, the section is hidden.
+
 Neither app is code-signed by Microsoft or Google, so Windows SmartScreen ("More info" → "Run anyway") and Android
 ("Install unknown apps") ask for confirmation the first time.
 

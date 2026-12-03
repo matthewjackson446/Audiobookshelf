@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { abs } from '@/api/abs'
 import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
-import { app, changeServer, checkForUpdate, installUpdate } from '@/lib/native'
+import { app, appDownloads, changeServer, checkForUpdate, installUpdate } from '@/lib/native'
 import { online } from '@/lib/network'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
@@ -14,6 +14,7 @@ const auth = useAuth()
 const player = usePlayer()
 const { settings, reset } = useSettings()
 const router = useRouter()
+const origin = location.origin
 
 const stats = ref<ListeningStats | null>(null)
 const statsError = ref<string | null>(null)
@@ -190,6 +191,30 @@ async function logout() {
           </select>
         </label>
       </div>
+    </section>
+
+    <section v-if="appDownloads" class="space-y-4" aria-labelledby="get-apps-h" data-testid="get-apps">
+      <h2 id="get-apps-h" class="text-xl font-semibold">Shelf apps</h2>
+      <p class="text-sm text-ink-500">Shelf with your server, plus what a browser can't do. Both keep themselves up to date.</p>
+      <div class="flex flex-col divide-y divide-ink-800 rounded-xl bg-ink-900" :class="{ 'flex-col-reverse divide-y-reverse': appDownloads.thisDevice === 'windows' }">
+        <div class="setting">
+          <span>
+            Android
+            <small class="block text-ink-500">
+              Background playback with lock-screen controls. Android asks you to allow installing apps from your browser.
+            </small>
+          </span>
+          <a :href="appDownloads.android" class="btn-small shrink-0 font-medium" :class="appDownloads.thisDevice === 'android' ? 'bg-accent text-ink-950 hover:bg-accent-strong' : 'border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100'">Download APK</a>
+        </div>
+        <div class="setting">
+          <span>
+            Windows
+            <small class="block text-ink-500">Tray controls, a mini player and launch at login. Windows may ask you to confirm ("More info" → "Run anyway").</small>
+          </span>
+          <a :href="appDownloads.windows" class="btn-small shrink-0 font-medium" :class="appDownloads.thisDevice === 'windows' ? 'bg-accent text-ink-950 hover:bg-accent-strong' : 'border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100'">Download installer</a>
+        </div>
+      </div>
+      <p class="text-xs text-ink-500">When the app asks for your Shelf address, enter <span class="text-ink-300">{{ origin }}</span>. <a :href="appDownloads.releases" class="underline-offset-2 hover:text-ink-100 hover:underline" target="_blank" rel="noopener">All releases</a></p>
     </section>
 
     <section v-if="app.info" class="space-y-4" aria-labelledby="app-h">

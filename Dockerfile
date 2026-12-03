@@ -4,6 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# GitHub repository (owner/name) whose releases the "Get the app" links point at; empty hides them.
+ARG SHELF_RELEASES_REPO=
+ENV VITE_RELEASES_REPO=$SHELF_RELEASES_REPO
 RUN npm run build
 
 FROM nginx:1.27-alpine

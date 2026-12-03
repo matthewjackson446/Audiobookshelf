@@ -15,6 +15,22 @@ export const isNative = !!tauri?.core?.invoke
 export const isDesktop = isNative && !/Android/i.test(navigator.userAgent)
 /** Running inside the Android app. */
 export const isAndroid = isNative && !isDesktop
+/**
+ * Download links for the apps, from the latest GitHub release of the repository the web app was built for
+ * (VITE_RELEASES_REPO; see the Dockerfile). Null when it wasn't set, or inside the apps themselves.
+ */
+const releasesRepo = (import.meta.env.VITE_RELEASES_REPO as string | undefined)?.trim()
+export const appDownloads =
+  releasesRepo && !isNative
+    ? {
+        android: `https://github.com/${releasesRepo}/releases/latest/download/Shelf-android.apk`,
+        windows: `https://github.com/${releasesRepo}/releases/latest/download/Shelf-windows-installer.exe`,
+        releases: `https://github.com/${releasesRepo}/releases/latest`,
+        /** The app for the device this page is open on comes first. */
+        thisDevice: /Android/i.test(navigator.userAgent) ? 'android' : /Windows/i.test(navigator.userAgent) ? 'windows' : null
+      }
+    : null
+
 /** The window is the small always-on-top mini player. */
 export const mini = ref(false)
 
