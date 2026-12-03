@@ -26,7 +26,19 @@ server {
     try_files $uri =404;
   }
 
+  # The service worker, manifest and app shell must be revalidated so updates reach installed apps.
+  location = /manifest.webmanifest {
+    default_type application/manifest+json;
+    add_header Cache-Control "no-cache";
+  }
+
+  location ~ ^/(sw\.js|registerSW\.js|index\.html)$ {
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+  }
+
   location / {
+    add_header Cache-Control "no-cache";
     try_files $uri /index.html;
   }
 }

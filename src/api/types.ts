@@ -9,6 +9,35 @@ export interface User {
   /** Legacy non-expiring token (servers before the JWT auth change). */
   token?: string
   mediaProgress?: MediaProgress[]
+  bookmarks?: Bookmark[]
+}
+
+export interface Bookmark {
+  libraryItemId: string
+  title: string
+  time: number
+  createdAt: number
+}
+
+export interface Series {
+  id: string
+  name: string
+  description?: string | null
+  books?: LibraryItem[]
+}
+
+export interface Author {
+  id: string
+  name: string
+  description?: string | null
+  imagePath?: string | null
+  numBooks?: number
+  updatedAt?: number
+}
+
+export interface AuthorDetail extends Author {
+  libraryItems: LibraryItem[]
+  series: (Series & { items: LibraryItem[] })[]
 }
 
 export interface LoginResponse {
@@ -26,6 +55,7 @@ export interface Library {
 }
 
 export interface MediaProgress {
+  id: string
   libraryItemId: string
   episodeId?: string | null
   duration: number
@@ -92,12 +122,12 @@ export interface Paged<T> {
   page: number
 }
 
-export interface Shelf {
-  id: string
-  label: string
-  type: 'book' | 'podcast' | 'episode' | 'series' | 'authors' | 'narrators'
-  entities: LibraryItem[]
-}
+export type Shelf = { id: string; label: string } & (
+  | { type: 'book' | 'podcast' | 'episode'; entities: LibraryItem[] }
+  | { type: 'series'; entities: Series[] }
+  | { type: 'authors'; entities: Author[] }
+  | { type: 'narrators'; entities: unknown[] }
+)
 
 export interface AudioTrack {
   index: number

@@ -1,5 +1,5 @@
 import { get, post, request } from './client'
-import type { Library, LibraryItem, LoginResponse, Paged, PlaybackSession, Shelf } from './types'
+import type { Author, AuthorDetail, Bookmark, Library, LibraryItem, LoginResponse, Paged, PlaybackSession, Series, Shelf } from './types'
 
 const DEVICE_ID_KEY = 'shelf.deviceId'
 
@@ -32,6 +32,31 @@ export const abs = {
     get<{ book?: { libraryItem: LibraryItem }[]; podcast?: { libraryItem: LibraryItem }[] }>(
       `/api/libraries/${libraryId}/search?q=${encodeURIComponent(query)}&limit=24`
     ),
+
+  series: (libraryId: string, page: number, limit: number) =>
+    get<Paged<Series>>(`/api/libraries/${libraryId}/series?limit=${limit}&page=${page}&sort=name&include=progress`),
+
+  seriesOne: (libraryId: string, seriesId: string) => get<Series>(`/api/libraries/${libraryId}/series/${seriesId}`),
+
+  /** Books in a series, in series order. The server's filter value is the base64 series id. */
+  seriesBooks: (libraryId: string, seriesId: string) =>
+    get<Paged<LibraryItem>>(
+      `/api/libraries/${libraryId}/items?filter=series.${encodeURIComponent(btoa(seriesId))}&sort=item.media.metadata.series.sequence&minified=1&include=progress&limit=200`
+    ),
+
+  authors: (libraryId: string) => get<{ authors: Author[] }>(`/api/libraries/${libraryId}/authors`).then((r) => r.authors),
+
+  author: (id: string) => get<AuthorDetail>(`/api/authors/${id}?include=items,series`),
+
+  authorImageUrl: (author: Author, width = 400) =>
+    author.imagePath ? `/api/authors/${author.id}/image?width=${width}&ts=${author.updatedAt ?? 0}` : null,
+
+  addBookmark: (itemId: string, time: number, title: string) => post<Bookmark>(`/api/me/item/${itemId}/bookmark`, { time, title }),
+
+  renameBookmark: (itemId: string, time: number, title: string) =>
+    request<Bookmark>(`/api/me/item/${itemId}/bookmark`, { method: 'PATCH', body: { time, title } }),
+
+  removeBookmark: (itemId: string, time: number) => request<unknown>(`/api/me/item/${itemId}/bookmark/${time}`, { method: 'DELETE' }),
 
   item: (id: string) => get<LibraryItem>(`/api/items/${id}?expanded=1&include=progress`),
 

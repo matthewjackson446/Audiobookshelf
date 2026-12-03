@@ -1,0 +1,38 @@
+<script setup lang="ts">
+// Small inline icon set (24×24, stroke icons unless marked filled).
+const PATHS = {
+  play: { d: 'M7 4.5v15l13-7.5z', fill: true },
+  pause: { d: 'M6 5h4v14H6zM14 5h4v14h-4z', fill: true },
+  back: { d: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', fill: false },
+  forward: { d: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5', fill: false },
+  prev: { d: 'M6 5v14M19 5 9 12l10 7z', fill: false },
+  next: { d: 'M18 5v14M5 5l10 7-10 7z', fill: false },
+  close: { d: 'M6 6l12 12M18 6 6 18', fill: false },
+  down: { d: 'm6 9 6 6 6-6', fill: false },
+  up: { d: 'm6 15 6-6 6 6', fill: false },
+  home: { d: 'M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10', fill: false },
+  books: { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-.8 2.6 15.6-3.5.8z', fill: false },
+  series: { d: 'M4 7h12v13H4zM8 4h12v13', fill: false },
+  authors: { d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', fill: false },
+  search: { d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', fill: false },
+  moon: { d: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z', fill: false },
+  bookmark: { d: 'M6 3h12v18l-6-4-6 4z', fill: false },
+  list: { d: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', fill: false },
+  trash: { d: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', fill: false },
+  spinner: { d: 'M12 3a9 9 0 1 0 9 9', fill: false }
+} as const
+
+defineProps<{ name: keyof typeof PATHS }>()
+</script>
+
+<template>
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    :class="[PATHS[name].fill ? 'fill-current' : 'fill-none stroke-current stroke-2', { 'animate-spin': name === 'spinner' }]"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path :d="PATHS[name].d" />
+  </svg>
+</template>
