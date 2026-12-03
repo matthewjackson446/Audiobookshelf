@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { abs } from '@/api/abs'
+import { isNetworkError } from '@/api/client'
 import type { Shelf } from '@/api/types'
+import { online } from '@/lib/network'
 import { useAuth } from '@/stores/auth'
 import AuthorCard from '@/components/AuthorCard.vue'
 import ItemCard from '@/components/ItemCard.vue'
@@ -11,18 +13,22 @@ const auth = useAuth()
 const shelves = ref<Shelf[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const offline = ref(false)
 
 watch(
-  () => auth.currentLibrary?.id,
-  async (id) => {
+  // Reload when the connection comes back.
+  () => [auth.currentLibrary?.id, online.value] as const,
+  async ([id]) => {
     if (!id) return
     loading.value = true
     error.value = null
+    offline.value = false
     try {
       // Narrator shelves have no page to link to yet.
       shelves.value = (await abs.personalized(id)).filter((s) => s.type !== 'narrators' && s.entities.length)
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      if (isNetworkError(e)) offline.value = true
+      else error.value = e instanceof Error ? e.message : String(e)
     } finally {
       loading.value = false
     }
@@ -49,7 +55,11 @@ watch(
       </select>
     </header>
 
-    <p v-if="error" class="text-red-300">{{ error }}</p>
+    <div v-if="offline" class="rounded-xl border border-dashed border-ink-700 p-8 text-center text-ink-300">
+      Your server can't be reached right now.
+      <RouterLink to="/downloads" class="text-accent hover:underline">Play something you've downloaded</RouterLink>.
+    </div>
+    <p v-else-if="error" class="text-red-300">{{ error }}</p>
     <div v-else-if="loading" class="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">
       <div v-for="n in 6" :key="n" class="aspect-square animate-pulse rounded-lg bg-ink-800" />
     </div>

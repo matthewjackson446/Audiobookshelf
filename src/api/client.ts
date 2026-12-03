@@ -37,18 +37,21 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   noRetry?: boolean
 }
 
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { body, noRetry, headers, ...rest } = opts
+/** True when the request never reached the server (offline, DNS, connection refused). */
+export function isNetworkError(e: unknown) {
+  return e instanceof TypeError
+}
+
+/**
+ * fetch() with the bearer token, refreshing it once on a 401.
+ * Returns the raw Response (for streaming downloads); throws only on network errors.
+ */
+export async function authFetch(path: string, init: RequestInit = {}, noRetry = false): Promise<Response> {
   const send = (token: string | null) =>
     fetch(path, {
       credentials: 'include',
-      ...rest,
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...headers
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      ...init,
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }
     })
 
   let res = await send(auth?.getToken() ?? null)
@@ -64,6 +67,20 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       auth.onAuthLost()
     }
   }
+  return res
+}
+
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const { body, noRetry, headers, ...rest } = opts
+  const res = await authFetch(
+    path,
+    {
+      ...rest,
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    },
+    noRetry
+  )
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')

@@ -3,13 +3,22 @@ import { computed, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
 import type { LibraryItem } from '@/api/types'
 import { formatDuration, formatTime, stripHtml } from '@/lib/format'
+import { isNetworkError } from '@/api/client'
 import { useAuth } from '@/stores/auth'
+import { useDownloads } from '@/stores/downloads'
+import { usePendingProgress } from '@/stores/pendingProgress'
 import { usePlayer } from '@/stores/player'
+import { queueEntry, useQueue } from '@/stores/queue'
+import DownloadButton from '@/components/DownloadButton.vue'
+import EpisodeRow from '@/components/EpisodeRow.vue'
 import Icon from '@/components/Icon.vue'
 
 const props = defineProps<{ id: string }>()
 const player = usePlayer()
 const auth = useAuth()
+const downloads = useDownloads()
+const pending = usePendingProgress()
+const queue = useQueue()
 const item = ref<LibraryItem | null>(null)
 const error = ref<string | null>(null)
 
@@ -21,7 +30,10 @@ watch(
     try {
       item.value = await abs.item(id)
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      // Offline: show what was saved with the download.
+      const saved = isNetworkError(e) ? downloads.get(id)?.item : null
+      if (saved) item.value = saved
+      else error.value = isNetworkError(e) ? "You're offline and this isn't downloaded." : e instanceof Error ? e.message : String(e)
     }
   },
   { immediate: true }
@@ -31,12 +43,42 @@ const meta = computed(() => item.value?.media.metadata)
 const cover = computed(() => (item.value ? abs.coverUrl(item.value, 800) : null))
 const authorText = computed(() => meta.value?.authorName || meta.value?.author || '')
 const narrators = computed(() => meta.value?.narrators?.join(', ') || meta.value?.narratorName || '')
-// Live progress from the signed-in user, falling back to what came with the item.
-const progress = computed(() => (item.value ? (auth.progressFor(item.value.id) ?? item.value.userMediaProgress) : null))
+// Live progress (or progress saved offline), falling back to what came with the item.
+const progress = computed(() => (item.value ? (pending.latest(item.value.id) ?? item.value.userMediaProgress) : null))
+const percent = computed(() => {
+  const p = progress.value
+  return p && p.duration ? Math.min(1, p.currentTime / p.duration) : 0
+})
+const queued = computed(() => !!item.value && queue.has(item.value.id))
 const bookmarks = computed(() => (item.value ? auth.bookmarksFor(item.value.id) : []))
 const isBook = computed(() => item.value?.mediaType === 'book')
 const isCurrent = computed(() => !!item.value && player.session?.libraryItemId === item.value.id && !player.session.episodeId)
-const episodes = computed(() => [...(item.value?.media.episodes ?? [])].sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)))
+
+// Podcast episodes: filter and sort.
+const episodeFilter = ref<'all' | 'unplayed' | 'in-progress' | 'played'>('unplayed')
+const oldestFirst = ref(false)
+const episodeState = (epId: string) => {
+  const p = auth.progressFor(item.value!.id, epId)
+  return p?.isFinished ? 'played' : p && p.currentTime > 0 ? 'in-progress' : 'unplayed'
+}
+const allEpisodes = computed(() =>
+  [...(item.value?.media.episodes ?? [])].sort((a, b) => ((b.publishedAt ?? 0) - (a.publishedAt ?? 0)) * (oldestFirst.value ? -1 : 1))
+)
+const episodes = computed(() => {
+  const f = episodeFilter.value
+  if (f === 'all') return allEpisodes.value
+  // "Unplayed" includes ones in progress, as podcast apps usually do.
+  return allEpisodes.value.filter((e) => (f === 'unplayed' ? episodeState(e.id) !== 'played' : episodeState(e.id) === f))
+})
+const latestUnplayed = computed(() =>
+  [...(item.value?.media.episodes ?? [])].sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).find((e) => episodeState(e.id) !== 'played')
+)
+
+function toggleQueue() {
+  if (!item.value) return
+  if (queued.value) queue.drop(item.value.id, null)
+  else queue.add(queueEntry(item.value))
+}
 
 function playLabel() {
   if (isCurrent.value) return player.playing ? 'Pause' : 'Resume'
@@ -45,9 +87,7 @@ function playLabel() {
 }
 
 function playFrom(start: number) {
-  if (!item.value) return
-  if (isCurrent.value) player.seek(start)
-  else player.play(item.value.id).then(() => player.seek(start))
+  if (item.value) player.play(item.value.id, null, start)
 }
 
 async function toggleFinished() {
@@ -103,17 +143,25 @@ async function toggleFinished() {
 
           <div v-if="isBook" class="flex flex-wrap items-center gap-3 pt-2">
             <button class="flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong" @click="player.play(item.id)">
-              <svg v-if="isCurrent && player.playing" viewBox="0 0 24 24" class="h-5 w-5 fill-current"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-              <svg v-else viewBox="0 0 24 24" class="h-5 w-5 fill-current"><path d="M7 4.5v15l13-7.5z" /></svg>
+              <Icon :name="isCurrent && player.playing ? 'pause' : 'play'" class="h-5 w-5" />
               {{ playLabel() }}
             </button>
-            <button class="rounded-full border border-ink-700 px-4 py-3 text-sm text-ink-300 hover:border-ink-500 hover:text-ink-100" @click="toggleFinished">
-              {{ progress?.isFinished ? 'Mark as not finished' : 'Mark as finished' }}
+            <DownloadButton :item-id="item.id" />
+            <button class="secondary" :class="{ 'text-accent': queued }" @click="toggleQueue">
+              <Icon name="queue" class="h-5 w-5" />{{ queued ? 'Queued' : 'Add to queue' }}
+            </button>
+            <button v-if="!auth.offline" class="secondary" @click="toggleFinished">
+              <Icon name="check" class="h-5 w-5" />{{ progress?.isFinished ? 'Mark not finished' : 'Mark finished' }}
             </button>
           </div>
-          <div v-if="progress && !progress.isFinished && progress.progress > 0" class="max-w-sm">
-            <div class="h-1.5 overflow-hidden rounded-full bg-ink-800"><div class="h-full bg-accent" :style="{ width: `${progress.progress * 100}%` }" /></div>
-            <p class="mt-1 text-xs text-ink-500">{{ Math.round(progress.progress * 100) }}% listened</p>
+          <div v-else-if="latestUnplayed" class="flex flex-wrap items-center gap-3 pt-2">
+            <button class="flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong" @click="player.play(item.id, latestUnplayed.id)">
+              <Icon name="play" class="h-5 w-5" /> Play latest: {{ latestUnplayed.title }}
+            </button>
+          </div>
+          <div v-if="isBook && progress && !progress.isFinished && percent > 0" class="max-w-sm">
+            <div class="h-1.5 overflow-hidden rounded-full bg-ink-800"><div class="h-full bg-accent" :style="{ width: `${percent * 100}%` }" /></div>
+            <p class="mt-1 text-xs text-ink-500">{{ Math.round(percent * 100) }}% listened</p>
           </div>
         </div>
       </section>
@@ -151,27 +199,31 @@ async function toggleFinished() {
         </ol>
       </section>
 
-      <section v-if="episodes.length" class="space-y-3">
-        <h2 class="text-lg font-semibold">Episodes</h2>
-        <ul class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60">
-          <li v-for="ep in episodes" :key="ep.id" class="flex items-center gap-4 px-4 py-3">
-            <button
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-800 hover:bg-accent hover:text-ink-950"
-              :aria-label="`Play ${ep.title}`"
-              @click="player.play(item.id, ep.id)"
-            >
-              <svg v-if="player.session?.episodeId === ep.id && player.playing" viewBox="0 0 24 24" class="h-4 w-4 fill-current"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-              <svg v-else viewBox="0 0 24 24" class="ml-0.5 h-4 w-4 fill-current"><path d="M7 4.5v15l13-7.5z" /></svg>
-            </button>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium">{{ ep.title }}</p>
-              <p class="text-xs text-ink-500">
-                <template v-if="ep.publishedAt">{{ new Date(ep.publishedAt).toLocaleDateString() }} · </template>{{ formatDuration(ep.duration ?? ep.audioFile?.duration) }}
-              </p>
-            </div>
-          </li>
+      <section v-if="!isBook && allEpisodes.length" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold">Episodes <span class="text-sm font-normal text-ink-500">({{ allEpisodes.length }})</span></h2>
+          <div class="flex items-center gap-2 text-sm">
+            <select v-model="episodeFilter" class="rounded-md bg-ink-800 px-2 py-1.5" aria-label="Show episodes">
+              <option value="unplayed">Unplayed</option>
+              <option value="in-progress">In progress</option>
+              <option value="played">Played</option>
+              <option value="all">All</option>
+            </select>
+            <button class="rounded-md bg-ink-800 px-2 py-1.5 hover:bg-ink-700" @click="oldestFirst = !oldestFirst">{{ oldestFirst ? 'Oldest first' : 'Newest first' }}</button>
+          </div>
+        </div>
+        <p v-if="!episodes.length" class="text-sm text-ink-500">No {{ episodeFilter === 'all' ? '' : episodeFilter.replace('-', ' ') }} episodes.</p>
+        <ul v-else class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60">
+          <EpisodeRow v-for="ep in episodes" :key="ep.id" :item="item" :episode="ep" />
         </ul>
       </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+@reference '../styles.css';
+.secondary {
+  @apply flex items-center gap-2 rounded-full border border-ink-700 px-4 py-3 text-sm text-ink-300 hover:border-ink-500 hover:text-ink-100;
+}
+</style>

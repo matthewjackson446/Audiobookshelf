@@ -19,6 +19,16 @@ const PATHS = {
   bookmark: { d: 'M6 3h12v18l-6-4-6 4z', fill: false },
   list: { d: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', fill: false },
   trash: { d: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', fill: false },
+  download: { d: 'M12 4v11M7 10l5 5 5-5M5 20h14', fill: false },
+  check: { d: 'm5 12 5 5 9-10', fill: false },
+  queue: { d: 'M4 6h12M4 12h12M4 18h8M18 15v6M15 18h6', fill: false },
+  offline: { d: 'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01', fill: false },
+  settings: { d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z', fill: false },
+  user: { d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', fill: false },
+  library: { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-.8 2.6 15.6-3.5.8z', fill: false },
+  collection: { d: 'M3 7h18v13H3zM6 4h12M8 1h8', fill: false },
+  playlist: { d: 'M3 6h12M3 12h12M3 18h7M17 17a2 2 0 1 0 4 0V8l-4 1', fill: false },
+  filter: { d: 'M3 5h18l-7 8v6l-4 2v-8z', fill: false },
   spinner: { d: 'M12 3a9 9 0 1 0 9 9', fill: false }
 } as const
 

@@ -4,12 +4,14 @@ import { abs } from '@/api/abs'
 import { formatDuration, formatTime } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
+import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SleepMenu from './SleepMenu.vue'
 
 const player = usePlayer()
 const auth = useAuth()
+const { settings } = useSettings()
 const RATES = [0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]
 
 const s = computed(() => player.session)
@@ -33,8 +35,8 @@ function onKey(e: KeyboardEvent) {
   if (e.code === 'Space') {
     e.preventDefault()
     player.toggle()
-  } else if (e.code === 'ArrowLeft') player.jump(-10)
-  else if (e.code === 'ArrowRight') player.jump(30)
+  } else if (e.code === 'ArrowLeft') player.skipBack()
+  else if (e.code === 'ArrowRight') player.skipForward()
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -43,6 +45,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <!-- Now playing -->
   <div v-if="s" class="relative border-t border-ink-800 bg-ink-900/95 backdrop-blur">
+    <div v-if="player.upNext" class="flex items-center gap-3 border-b border-ink-800 px-4 py-2 text-sm">
+      <span class="text-ink-500">Finished. Up next in the series:</span>
+      <span class="min-w-0 flex-1 truncate font-medium">{{ player.upNext.media.metadata.title }}</span>
+      <button class="rounded-full bg-accent px-3 py-1 text-xs font-medium text-ink-950 hover:bg-accent-strong" @click="player.playUpNext()">Play</button>
+      <button class="text-ink-500 hover:text-ink-100" aria-label="Dismiss" @click="player.upNext = null"><Icon name="close" class="h-4 w-4" /></button>
+    </div>
     <!-- Phones: compact bar, tap to open the full player -->
     <div class="absolute inset-x-0 top-0 h-0.5 bg-ink-800 md:hidden"><div class="h-full bg-accent" :style="{ width: `${progress * 100}%` }" /></div>
     <div class="flex items-center gap-3 px-3 py-2 md:hidden">
@@ -53,7 +61,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <p class="truncate text-xs text-ink-500">{{ player.currentChapter?.title ?? s.displayAuthor }}</p>
         </div>
       </button>
-      <button class="p-2" aria-label="Back 10 seconds" @click="player.jump(-10)"><Icon name="back" class="h-6 w-6 text-ink-300" /></button>
+      <button class="p-2" :aria-label="`Back ${settings.skipBack} seconds`" @click="player.skipBack()"><Icon name="back" class="h-6 w-6 text-ink-300" /></button>
       <button class="p-1" :aria-label="player.playing ? 'Pause' : 'Play'" @click="player.toggle()">
         <Icon :name="player.loading ? 'spinner' : player.playing ? 'pause' : 'play'" class="h-8 w-8" />
       </button>
@@ -64,18 +72,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <button class="flex w-72 min-w-0 items-center gap-3 text-left" aria-label="Open player" @click="player.expanded = true">
         <img v-if="cover" :src="cover" class="h-12 w-12 shrink-0 rounded object-cover" alt="" />
         <div class="min-w-0">
-          <p class="truncate text-sm font-medium hover:text-accent">{{ s.displayTitle }}</p>
+          <p class="truncate text-sm font-medium hover:text-accent">
+            {{ s.displayTitle }}
+            <span v-if="player.fromDownload" class="ml-1 rounded bg-ink-700 px-1 py-0.5 align-middle text-[10px] font-normal text-accent">{{ player.isLocalSession ? 'Offline' : 'Downloaded' }}</span>
+          </p>
           <p class="truncate text-xs text-ink-500">{{ player.currentChapter?.title ?? s.displayAuthor }}</p>
         </div>
       </button>
       <div class="flex flex-1 flex-col gap-1">
         <div class="flex items-center justify-center gap-5">
           <button class="ctrl" aria-label="Previous chapter" @click="player.prevChapter()"><Icon name="prev" class="h-4 w-4" /></button>
-          <button class="ctrl" aria-label="Back 10 seconds" @click="player.jump(-10)"><Icon name="back" class="h-5 w-5" /><span class="text-[10px]">10</span></button>
+          <button class="ctrl" :aria-label="`Back ${settings.skipBack} seconds`" @click="player.skipBack()"><Icon name="back" class="h-5 w-5" /><span class="text-[10px]">{{ settings.skipBack }}</span></button>
           <button class="flex h-10 w-10 items-center justify-center rounded-full bg-ink-100 text-ink-950 hover:bg-white" :aria-label="player.playing ? 'Pause' : 'Play'" @click="player.toggle()">
             <Icon :name="player.loading ? 'spinner' : player.playing ? 'pause' : 'play'" class="h-5 w-5" :class="{ 'ml-0.5': !player.playing && !player.loading }" />
           </button>
-          <button class="ctrl" aria-label="Forward 30 seconds" @click="player.jump(30)"><span class="text-[10px]">30</span><Icon name="forward" class="h-5 w-5" /></button>
+          <button class="ctrl" :aria-label="`Forward ${settings.skipForward} seconds`" @click="player.skipForward()"><span class="text-[10px]">{{ settings.skipForward }}</span><Icon name="forward" class="h-5 w-5" /></button>
           <button class="ctrl" aria-label="Next chapter" @click="player.nextChapter()"><Icon name="next" class="h-4 w-4" /></button>
         </div>
         <Scrubber />

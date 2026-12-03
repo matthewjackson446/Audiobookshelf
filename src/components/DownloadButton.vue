@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { downloadKey, useDownloads } from '@/stores/downloads'
+import { formatBytes } from '@/lib/format'
+import Icon from './Icon.vue'
+
+// Download / cancel / remove for a book, or (with episodeId) one podcast episode.
+const props = defineProps<{ itemId: string; episodeId?: string | null; compact?: boolean }>()
+const downloads = useDownloads()
+const key = computed(() => downloadKey(props.itemId, props.episodeId))
+const done = computed(() => downloads.index[key.value])
+const active = computed(() => downloads.active[key.value])
+const percent = computed(() => (active.value?.total ? Math.round((active.value.received / active.value.total) * 100) : 0))
+const error = computed(() => downloads.errors[key.value])
+
+function click() {
+  if (active.value) downloads.cancel(props.itemId, props.episodeId)
+  else if (done.value) {
+    if (confirm('Remove this download from this device?')) downloads.remove(props.itemId, props.episodeId)
+  } else downloads.download(props.itemId, props.episodeId)
+}
+
+const label = computed(() =>
+  active.value ? `Downloading ${percent.value}% (tap to cancel)` : done.value ? `Downloaded · ${formatBytes(done.value.bytes)} (tap to remove)` : 'Download for offline'
+)
+</script>
+
+<template>
+  <button
+    :title="error ?? label"
+    :aria-label="label"
+    :class="
+      compact
+        ? 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-ink-800'
+        : 'flex items-center gap-2 rounded-full border border-ink-700 px-4 py-3 text-sm text-ink-300 hover:border-ink-500 hover:text-ink-100'
+    "
+    @click.prevent.stop="click"
+  >
+    <template v-if="active">
+      <svg viewBox="0 0 36 36" class="h-5 w-5 -rotate-90">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="4" class="text-ink-700" />
+        <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="4" class="text-accent" :stroke-dasharray="`${percent * 0.94} 100`" />
+      </svg>
+      <span v-if="!compact" class="tabular-nums">{{ percent }}%</span>
+    </template>
+    <template v-else-if="done">
+      <Icon name="check" class="h-5 w-5 text-accent" />
+      <span v-if="!compact">Downloaded</span>
+    </template>
+    <template v-else>
+      <Icon name="download" class="h-5 w-5" :class="{ 'text-red-300': error }" />
+      <span v-if="!compact">Download</span>
+    </template>
+  </button>
+</template>

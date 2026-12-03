@@ -9,8 +9,17 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
 - **Home:** the library's personalised shelves (Continue listening, Recently added, Recent series, Newest authors, …).
   On phones they scroll sideways.
 - **Browse:** books (sorting and infinite scroll), series in reading order (with a Continue/Start button), authors
-  (books grouped by series), and search.
+  (books grouped by series), collections, playlists, and search.
+  - Filter a library by progress, genre, narrator or tag. The filter is kept in the address, so it survives a reload.
 - **Book page:** chapters, bookmarks, description, series and author links, and marking it finished or not finished.
+- **Podcasts:** per-episode progress, played/unplayed (synced with the server), an episode filter (unplayed, in
+  progress, played) and a Latest episodes page across all your podcasts.
+- **Offline downloads:** download a book or episode to this device and play it with no connection. Progress made
+  offline is saved and uploaded when you reconnect, unless the server already has something newer.
+- **Up next:** queue books and episodes, reorder them in the full player, and play a collection or playlist in order.
+  When a book in a series finishes, the next one can be offered, played automatically, or ignored.
+- **You:** listening stats (today, last 7 days, all time, a 14-day chart and recent sessions), and settings for skip
+  lengths, playback speed, queue autoplay and the series behaviour. Settings are saved per device.
 - **Player:** direct play and HLS, chapter-aware scrubber, previous/next chapter, ±10/30 s skips, speed.
   - Sleep timer: minutes or end of chapter. It fades out and only counts down while playing.
   - Bookmarks are stored on the server, so the official apps see them too.
@@ -22,8 +31,11 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
   the last unfinished book is offered for one-tap resume.
 - Progress syncs back like the official client: after 20 s of listening, then every 10 s, and on pause or close.
 
-Not yet: OpenID sign-in, collections and playlists, narrators, ebooks, offline downloads, and admin/settings pages
+Not yet: OpenID sign-in, creating or editing collections and playlists, ebooks, and admin/settings pages
 (use the official UI for those).
+
+Note: the server caches each library's genre, narrator and tag lists for up to 30 minutes, so a metadata edit can
+take that long to appear in the filter menu.
 
 ## Develop
 
@@ -40,6 +52,21 @@ because `/login` belongs to the server.
 `npm run build` type-checks and builds to `dist/` (with the service worker). `npm run preview` serves that build,
 with the same proxy, to test the installed-app behaviour. The `Build` workflow runs the same checks, plus a Docker
 build, on every push and pull request.
+
+### End-to-end tests
+
+```sh
+npm run e2e:server   # starts a disposable Audiobookshelf in Docker (container shelf-e2e-abs, port 13378)
+npm run test:e2e     # builds the app, serves it with vite preview and runs the Playwright tests
+bash e2e/start-abs.sh stop
+```
+
+The server gets a root user with a random password, a book library and a podcast library generated from
+sine-tone audio, plus sample genres, narrators, a collection and a playlist (`e2e/setup-abs.mjs`). Its details are
+written to `e2e/.abs.json`, which is gitignored. The tests cover sign-in, home shelves, series order, filters,
+collections and playlists, playback with progress saved on the server, the queue, podcast played/unplayed, stats and
+settings, and an offline download that is played offline and synced on reconnect. The `e2e` job in the `Build`
+workflow runs them on every push and pull request.
 
 App icons are generated from `public/icon.svg` with `npx pwa-assets-generator`.
 

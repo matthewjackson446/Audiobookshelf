@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 .env.local
 .env.*.local
+e2e/.abs.json
+test-results
+playwright-report
