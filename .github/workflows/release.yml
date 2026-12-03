@@ -170,10 +170,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # By name: the run also has the Docker build's record, which isn't part of the release.
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: out
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: out
       - name: Publish the release and its update feed
         env:
           GH_TOKEN: ${{ github.token }}
