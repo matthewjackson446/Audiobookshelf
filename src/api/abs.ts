@@ -1,4 +1,4 @@
-import { get, post, request } from './client'
+import { ApiError, authFetch, get, post, request } from './client'
 import type {
   Author,
   AuthorDetail,
@@ -12,6 +12,7 @@ import type {
   Paged,
   PlaybackSession,
   Playlist,
+  PlaylistRef,
   RecentEpisode,
   Series,
   Shelf
@@ -119,6 +120,38 @@ export const abs = {
 
   playlists: (libraryId: string) => get<Paged<Playlist>>(`/api/libraries/${libraryId}/playlists?limit=200`).then((r) => r.results),
   playlist: (id: string) => get<Playlist>(`/api/playlists/${id}`),
+
+  // Collections: shared per library. The server needs at least one book to create one,
+  // the user's "update" permission to change one and "delete" permission to remove one.
+  createCollection: (libraryId: string, name: string, books: string[]) => post<Collection>('/api/collections', { libraryId, name, books }),
+  /** books, if given, is the full list of book ids in the new order. */
+  updateCollection: (id: string, patch: { name?: string; description?: string; books?: string[] }) =>
+    request<Collection>(`/api/collections/${id}`, { method: 'PATCH', body: patch }),
+  deleteCollection: (id: string) => request<unknown>(`/api/collections/${id}`, { method: 'DELETE' }),
+  addToCollection: (id: string, bookId: string) => post<Collection>(`/api/collections/${id}/book`, { id: bookId }),
+  removeFromCollection: (id: string, bookId: string) => request<Collection>(`/api/collections/${id}/book/${bookId}`, { method: 'DELETE' }),
+
+  // Playlists: the user's own. The server deletes a playlist when its last item is removed.
+  createPlaylist: (libraryId: string, name: string, items: PlaylistRef[]) => post<Playlist>('/api/playlists', { libraryId, name, items }),
+  createPlaylistFromCollection: (collectionId: string) => post<Playlist>(`/api/playlists/collection/${collectionId}`),
+  /** items, if given, is the full list in the new order (same items, reordered). */
+  updatePlaylist: (id: string, patch: { name?: string; description?: string; items?: PlaylistRef[] }) =>
+    request<Playlist>(`/api/playlists/${id}`, { method: 'PATCH', body: patch }),
+  deletePlaylist: (id: string) => request<unknown>(`/api/playlists/${id}`, { method: 'DELETE' }),
+  addToPlaylist: (id: string, ref: PlaylistRef) => post<Playlist>(`/api/playlists/${id}/item`, ref),
+  removeFromPlaylist: (id: string, ref: PlaylistRef) =>
+    request<Playlist>(`/api/playlists/${id}/item/${ref.libraryItemId}${ref.episodeId ? `/${ref.episodeId}` : ''}`, { method: 'DELETE' }),
+
+  /** The primary ebook file, as raw bytes (it needs the bearer token, so it can't be a plain URL). */
+  ebook: async (itemId: string) => {
+    const res = await authFetch(`/api/items/${itemId}/ebook`)
+    if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText)
+    return res.arrayBuffer()
+  },
+
+  /** Save the reading position. Only the ebook fields are sent, so audio progress on the same book is kept. */
+  updateEbookProgress: (itemId: string, ebookLocation: string, ebookProgress: number) =>
+    request<unknown>(`/api/me/progress/${itemId}`, { method: 'PATCH', body: { ebookLocation, ebookProgress } }),
 
   listeningStats: () => get<ListeningStats>('/api/me/listening-stats')
 }

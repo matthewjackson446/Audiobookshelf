@@ -4,6 +4,7 @@ import type Hls from 'hls.js'
 import { abs } from '@/api/abs'
 import { isNetworkError } from '@/api/client'
 import type { LibraryItem, PlaybackSession } from '@/api/types'
+import { hasAudio } from '@/lib/media'
 import { useAuth } from './auth'
 import { useDownloads, type Download } from './downloads'
 import { usePendingProgress } from './pendingProgress'
@@ -386,7 +387,7 @@ export const usePlayer = defineStore('player', () => {
     if (!series) return null
     const books = (await abs.seriesBooks(item.libraryId, series.id)).results
     const i = books.findIndex((b) => b.id === item.id)
-    return books.slice(i + 1).find((b) => !auth.progressFor(b.id)?.isFinished) ?? null
+    return books.slice(i + 1).find((b) => hasAudio(b) && !auth.progressFor(b.id)?.isFinished) ?? null
   }
 
   function playUpNext() {

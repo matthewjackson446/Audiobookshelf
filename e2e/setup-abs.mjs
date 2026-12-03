@@ -40,7 +40,7 @@ await api(`/api/libraries/${podcasts.id}/scan`, { method: 'POST', token })
 for (let i = 0; ; i++) {
   const b = await api(`/api/libraries/${books.id}/items?limit=10`, { token })
   const p = await api(`/api/libraries/${podcasts.id}/items?limit=10`, { token })
-  if (b.total >= 4 && p.total >= 1) break
+  if (b.total >= 6 && p.total >= 1) break
   if (i > 60) throw new Error(`Scan incomplete: ${b.total} books, ${p.total} podcasts`)
   await sleep(1000)
 }

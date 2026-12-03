@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { abs } from '@/api/abs'
 import type { LibraryItem, PodcastEpisode } from '@/api/types'
 import { formatDuration } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
 import { queueEntry, useQueue } from '@/stores/queue'
+import AddToListDialog from './AddToListDialog.vue'
 import DownloadButton from './DownloadButton.vue'
 import Icon from './Icon.vue'
 
@@ -14,6 +15,7 @@ const props = defineProps<{ item: LibraryItem; episode: PodcastEpisode; showPodc
 const auth = useAuth()
 const player = usePlayer()
 const queue = useQueue()
+const addingTo = ref(false)
 
 const progress = computed(() => auth.progressFor(props.item.id, props.episode.id))
 const played = computed(() => !!progress.value?.isFinished)
@@ -65,6 +67,10 @@ function toggleQueue() {
     <button class="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink-800" :class="played ? 'text-accent' : 'text-ink-500'" :aria-label="played ? 'Mark as unplayed' : 'Mark as played'" :title="played ? 'Mark as unplayed' : 'Mark as played'" @click="togglePlayed">
       <Icon name="check" class="h-5 w-5" />
     </button>
+    <button v-if="!auth.offline" class="flex h-9 w-9 items-center justify-center rounded-full text-ink-500 hover:bg-ink-800" aria-label="Add to playlist" title="Add to playlist" @click="addingTo = true">
+      <Icon name="playlist" class="h-5 w-5" />
+    </button>
     <DownloadButton :item-id="item.id" :episode-id="episode.id" compact class="text-ink-500" />
+    <AddToListDialog v-if="addingTo" :item="item" :episode="episode" @close="addingTo = false" />
   </li>
 </template>

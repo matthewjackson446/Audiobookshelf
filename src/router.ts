@@ -18,6 +18,7 @@ export const router = createRouter({
     { path: '/downloads', name: 'downloads', component: () => import('./views/DownloadsView.vue') },
     { path: '/you', name: 'you', component: () => import('./views/YouView.vue') },
     { path: '/author/:id', name: 'author', component: () => import('./views/AuthorView.vue'), props: true },
+    { path: '/read/:id', name: 'reader', component: () => import('./views/ReaderView.vue'), props: true },
     { path: '/item/:id', name: 'item', component: () => import('./views/ItemView.vue'), props: true },
     { path: '/search', name: 'search', component: () => import('./views/SearchView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' }

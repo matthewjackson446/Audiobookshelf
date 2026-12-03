@@ -12,6 +12,14 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
   (books grouped by series), collections, playlists, and search.
   - Filter a library by progress, genre, narrator or tag. The filter is kept in the address, so it survives a reload.
 - **Book page:** chapters, bookmarks, description, series and author links, and marking it finished or not finished.
+- **Collections and playlists:** "Add to…" on a book or episode ticks it into existing collections and playlists or
+  starts a new one. On a collection or playlist page, Edit renames it, sets a description, reorders and removes
+  entries, or deletes it. A collection can be copied into a playlist.
+  - Collections are shared by everyone using the library. Changing one needs the account's "update" permission and
+    deleting one needs "delete". Playlists are your own. The server deletes a playlist when its last entry is removed.
+- **Ebooks:** a reader for EPUB (pages, contents list, text size) and PDF (page by page, zoom). The position is
+  saved to the server as the official apps save it, so you can carry on in either. Books that are only an ebook show
+  Read instead of Play. Other formats (MOBI, AZW3, comics) can be downloaded from the book page.
 - **Podcasts:** per-episode progress, played/unplayed (synced with the server), an episode filter (unplayed, in
   progress, played) and a Latest episodes page across all your podcasts.
 - **Offline downloads:** download a book or episode to this device and play it with no connection. Progress made
@@ -31,8 +39,7 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
   the last unfinished book is offered for one-tap resume.
 - Progress syncs back like the official client: after 20 s of listening, then every 10 s, and on pause or close.
 
-Not yet: OpenID sign-in, creating or editing collections and playlists, ebooks, and admin/settings pages
-(use the official UI for those).
+Not yet: OpenID sign-in, reading ebooks offline, and admin/settings pages (use the official UI for those).
 
 Note: the server caches each library's genre, narrator and tag lists for up to 30 minutes, so a metadata edit can
 take that long to appear in the filter menu.
@@ -62,11 +69,16 @@ bash e2e/start-abs.sh stop
 ```
 
 The server gets a root user with a random password, a book library and a podcast library generated from
-sine-tone audio, plus sample genres, narrators, a collection and a playlist (`e2e/setup-abs.mjs`). Its details are
+sine-tone audio, an EPUB and a PDF (`e2e/make-ebooks.mjs`), plus sample genres, narrators, a collection and a
+playlist (`e2e/setup-abs.mjs`). Its details are
 written to `e2e/.abs.json`, which is gitignored. The tests cover sign-in, home shelves, series order, filters,
-collections and playlists, playback with progress saved on the server, the queue, podcast played/unplayed, stats and
-settings, and an offline download that is played offline and synced on reconnect. The `e2e` job in the `Build`
+collections and playlists (viewing, creating, reordering, renaming, removing and deleting), playback with progress
+saved on the server, the queue, podcast played/unplayed, stats and settings, the EPUB and PDF readers, and an
+offline download that is played offline and synced on reconnect. The `e2e` job in the `Build`
 workflow runs them on every push and pull request.
+
+If every test fails at sign-in after several runs in a row, the server's login rate limit has been hit:
+`docker restart shelf-e2e-abs` clears it.
 
 App icons are generated from `public/icon.svg` with `npx pwa-assets-generator`.
 

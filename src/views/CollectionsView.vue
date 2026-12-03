@@ -37,13 +37,13 @@ watch(
     </header>
     <p v-if="loading" class="text-ink-500">Loading…</p>
     <template v-else-if="kind === 'collections'">
-      <p v-if="!collections.length" class="text-ink-500">No collections yet. Create them in the official web UI.</p>
+      <p v-if="!collections.length" class="text-ink-500">No collections yet. Use "Add to…" on a book to start one.</p>
       <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
         <StackCard v-for="c in collections" :key="c.id" :name="c.name" :items="c.books" :count="c.books.length" noun="book" :to="{ name: 'collection', params: { libraryId, id: c.id } }" />
       </div>
     </template>
     <template v-else>
-      <p v-if="!playlists.length" class="text-ink-500">No playlists yet. Create them in the official web UI or app.</p>
+      <p v-if="!playlists.length" class="text-ink-500">No playlists yet. Use "Add to…" on a book or episode to start one.</p>
       <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
         <StackCard
           v-for="p in playlists"

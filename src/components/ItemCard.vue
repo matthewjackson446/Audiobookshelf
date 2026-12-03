@@ -5,6 +5,7 @@ import type { LibraryItem } from '@/api/types'
 import { usePlayer } from '@/stores/player'
 import { useAuth } from '@/stores/auth'
 import { useDownloads } from '@/stores/downloads'
+import { hasAudio, shownProgress } from '@/lib/media'
 import Icon from './Icon.vue'
 
 const props = defineProps<{ item: LibraryItem }>()
@@ -20,9 +21,9 @@ const title = computed(() => episode.value?.title ?? meta.value.title)
 const author = computed(() => (episode.value ? meta.value.title : (meta.value.authorName ?? meta.value.author ?? '')))
 // The signed-in user's progress list is kept current by live updates; shelf items don't always carry progress.
 const mediaProgress = computed(() => auth.progressFor(props.item.id, episode.value?.id) ?? (episode.value ? null : props.item.userMediaProgress))
-const progress = computed(() => mediaProgress.value?.progress ?? 0)
+const progress = computed(() => shownProgress(props.item, mediaProgress.value))
 const finished = computed(() => mediaProgress.value?.isFinished)
-const playable = computed(() => props.item.mediaType === 'book' || !!episode.value)
+const playable = computed(() => hasAudio(props.item) || !!episode.value)
 const isCurrent = computed(() => player.session?.libraryItemId === props.item.id && (player.session.episodeId ?? null) === (episode.value?.id ?? null))
 const downloaded = computed(() => downloads.has(props.item.id, episode.value?.id))
 </script>

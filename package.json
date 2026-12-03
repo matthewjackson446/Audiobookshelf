@@ -14,7 +14,9 @@
     "e2e:server": "bash e2e/start-abs.sh"
   },
   "dependencies": {
+    "epubjs": "^0.3.93",
     "hls.js": "^1.7.4",
+    "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.0",
     "socket.io-client": "^4.8.4",
     "vue": "^3.5.47",
@@ -34,6 +36,7 @@
     "vue-tsc": "^3.3.14"
   },
   "overrides": {
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "@xmldom/xmldom": "^0.8.15"
   }
 }
