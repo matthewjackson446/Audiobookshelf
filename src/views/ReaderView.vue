@@ -2,18 +2,22 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { abs } from '@/api/abs'
+import { isNetworkError } from '@/api/client'
 import type { LibraryItem } from '@/api/types'
 import { readableFormat } from '@/lib/media'
-import { useAuth } from '@/stores/auth'
+import { useDownloads } from '@/stores/downloads'
+import { usePendingProgress } from '@/stores/pendingProgress'
 import Icon from '@/components/Icon.vue'
 
 // Full-screen ebook reader. The reader components (epub.js, pdf.js) load only when a book is opened.
 // The position is saved to the server as the official apps do (ebookLocation + ebookProgress), so they pick it up.
+// A downloaded ebook opens from this device (and works offline); positions made offline are uploaded later.
 const EpubReader = defineAsyncComponent(() => import('@/components/reader/EpubReader.vue'))
 const PdfReader = defineAsyncComponent(() => import('@/components/reader/PdfReader.vue'))
 
 const props = defineProps<{ id: string }>()
-const auth = useAuth()
+const downloads = useDownloads()
+const pending = usePendingProgress()
 const router = useRouter()
 const item = ref<LibraryItem | null>(null)
 const data = ref<ArrayBuffer | null>(null)
@@ -28,35 +32,44 @@ watch(
   async (id) => {
     item.value = data.value = null
     error.value = null
+    const saved = downloads.getEbook(id)
     try {
-      const it = await abs.item(id)
-      if (!readableFormat(it)) throw new Error("This item has no EPUB or PDF to read.")
-      const p = auth.progressFor(id)
-      start.value = p?.ebookLocation ?? it.userMediaProgress?.ebookLocation ?? null
-      fraction.value = p?.ebookProgress ?? it.userMediaProgress?.ebookProgress ?? 0
-      data.value = await abs.ebook(id)
+      let it: LibraryItem
+      try {
+        it = await abs.item(id)
+      } catch (e) {
+        if (!saved || !isNetworkError(e)) throw e
+        it = saved.item // offline: the copy saved with the download
+      }
+      if (!readableFormat(it)) throw new Error('This item has no EPUB or PDF to read.')
+      const p = pending.latestReading(id)
+      start.value = p?.location ?? it.userMediaProgress?.ebookLocation ?? null
+      fraction.value = p?.progress ?? it.userMediaProgress?.ebookProgress ?? 0
+      data.value = (saved ? await downloads.ebookData(id) : null) ?? (await abs.ebook(id))
       item.value = it
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = isNetworkError(e) ? "You're offline and this ebook isn't downloaded." : e instanceof Error ? e.message : String(e)
     }
   },
   { immediate: true }
 )
 
 // Save at most every few seconds while turning pages, and once more on leaving.
-let pending: { location: string; fraction: number } | null = null
+let pendingSave: { location: string; fraction: number } | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
 function flush() {
   if (timer) clearTimeout(timer)
   timer = null
-  if (!pending) return
-  const { location, fraction: f } = pending
-  pending = null
-  abs.updateEbookProgress(props.id, location, f).catch(() => {})
+  if (!pendingSave) return
+  const { location, fraction: f } = pendingSave
+  pendingSave = null
+  abs.updateEbookProgress(props.id, location, f).catch((e) => {
+    if (isNetworkError(e)) pending.saveReading(props.id, location, f) // uploaded when back online
+  })
 }
 function onRelocate(location: string, f: number) {
   fraction.value = f
-  pending = { location, fraction: Math.round(f * 10000) / 10000 }
+  pendingSave = { location, fraction: Math.round(f * 10000) / 10000 }
   timer ??= setTimeout(flush, 3000)
 }
 onBeforeUnmount(flush)

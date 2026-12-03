@@ -22,8 +22,9 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
   Read instead of Play. Other formats (MOBI, AZW3, comics) can be downloaded from the book page.
 - **Podcasts:** per-episode progress, played/unplayed (synced with the server), an episode filter (unplayed, in
   progress, played) and a Latest episodes page across all your podcasts.
-- **Offline downloads:** download a book or episode to this device and play it with no connection. Progress made
-  offline is saved and uploaded when you reconnect, unless the server already has something newer.
+- **Offline downloads:** download a book, episode or EPUB/PDF ebook to this device and play or read it with no
+  connection. Progress and reading positions made offline are saved and uploaded when you reconnect, unless the
+  server already has something newer.
 - **Up next:** queue books and episodes, reorder them in the full player, and play a collection or playlist in order.
   When a book in a series finishes, the next one can be offered, played automatically, or ignored.
 - **You:** listening stats (today, last 7 days, all time, a 14-day chart and recent sessions), and settings for skip
@@ -39,7 +40,7 @@ and talks to the unchanged official server through its API. See [PROPOSAL.md](PR
   the last unfinished book is offered for one-tap resume.
 - Progress syncs back like the official client: after 20 s of listening, then every 10 s, and on pause or close.
 
-Not yet: OpenID sign-in, reading ebooks offline, and admin/settings pages (use the official UI for those).
+Not yet: OpenID sign-in and admin/settings pages (use the official UI for those).
 
 Note: the server caches each library's genre, narrator and tag lists for up to 30 minutes, so a metadata edit can
 take that long to appear in the filter menu.
@@ -73,8 +74,8 @@ sine-tone audio, an EPUB and a PDF (`e2e/make-ebooks.mjs`), plus sample genres, 
 playlist (`e2e/setup-abs.mjs`). Its details are
 written to `e2e/.abs.json`, which is gitignored. The tests cover sign-in, home shelves, series order, filters,
 collections and playlists (viewing, creating, reordering, renaming, removing and deleting), playback with progress
-saved on the server, the queue, podcast played/unplayed, stats and settings, the EPUB and PDF readers, and an
-offline download that is played offline and synced on reconnect. The `e2e` job in the `Build`
+saved on the server, the queue, podcast played/unplayed, stats and settings, the EPUB and PDF readers, and offline
+downloads (a book played offline and an EPUB read offline, each synced on reconnect). The `e2e` job in the `Build`
 workflow runs them on every push and pull request.
 
 If every test fails at sign-in after several runs in a row, the server's login rate limit has been hit:

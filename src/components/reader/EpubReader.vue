@@ -20,11 +20,16 @@ const atEnd = ref(false)
 // Percentages need the locations list, which epub.js builds after opening.
 let locationsReady = false
 let lastCfi: string | null = null
+let lastSection = 0
 
-// Until then epub.js reports 0%, which must not overwrite the saved progress, so nothing is reported.
-function report(cfi: string, atEnd: boolean) {
-  if (!locationsReady) return
-  const f = atEnd ? 1 : book.value!.locations.percentageFromCfi(cfi)
+// Until then epub.js reports 0%, so a rough position is used instead: how far through the book's sections this
+// one starts. The spot the book opened at is not re-saved, so a rough value never replaces an exact saved one.
+function report(cfi: string, atEnd: boolean, section: number) {
+  let f: number
+  if (atEnd) f = 1
+  else if (locationsReady) f = book.value!.locations.percentageFromCfi(cfi)
+  else if (cfi === props.start) return
+  else f = section / Math.max(1, (book.value!.spine as unknown as { length: number }).length)
   emit('relocate', cfi, Math.min(1, Math.max(0, f)))
 }
 
@@ -42,16 +47,17 @@ onMounted(async () => {
   r.themes.fontSize(`${fontSize.value}%`)
   r.on('relocated', (loc: Location) => {
     lastCfi = loc.start.cfi
+    lastSection = loc.start.index
     atStart.value = !!loc.atStart
     atEnd.value = !!loc.atEnd
-    report(loc.start.cfi, !!loc.atEnd)
+    report(loc.start.cfi, !!loc.atEnd, loc.start.index)
   })
   r.on('keyup', onKey) // keys pressed while the book's iframe has focus
   await r.display(props.start || undefined).catch(() => r.display())
   b.loaded.navigation.then((nav) => (toc.value = nav.toc))
   await b.locations.generate(1600)
   locationsReady = true
-  if (lastCfi) report(lastCfi, atEnd.value)
+  if (lastCfi) report(lastCfi, atEnd.value, lastSection)
 })
 
 onBeforeUnmount(() => book.value?.destroy())

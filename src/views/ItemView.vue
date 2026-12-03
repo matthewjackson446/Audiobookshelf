@@ -33,7 +33,7 @@ watch(
       item.value = await abs.item(id)
     } catch (e) {
       // Offline: show what was saved with the download.
-      const saved = isNetworkError(e) ? downloads.get(id)?.item : null
+      const saved = isNetworkError(e) ? (downloads.get(id) ?? downloads.getEbook(id))?.item : null
       if (saved) item.value = saved
       else error.value = isNetworkError(e) ? "You're offline and this isn't downloaded." : e instanceof Error ? e.message : String(e)
     }
@@ -60,10 +60,11 @@ const readable = computed(() => (item.value ? readableFormat(item.value) : null)
 // Reading progress: the live copy, or the one fetched with the item, whichever is newer.
 const readPercent = computed(() => {
   if (!item.value) return 0
-  const live = auth.progressFor(item.value.id)
+  // Includes positions made offline and not yet uploaded.
+  const known = pending.latestReading(item.value.id)
   const fetched = item.value.userMediaProgress
-  const p = !live ? fetched : !fetched ? live : live.lastUpdate >= fetched.lastUpdate ? live : fetched
-  return Math.round((p?.ebookProgress ?? 0) * 100)
+  const p = fetched?.ebookLocation && (!known || fetched.lastUpdate > known.lastUpdate) ? (fetched.ebookProgress ?? 0) : (known?.progress ?? 0)
+  return Math.round(p * 100)
 })
 const addingTo = ref(false)
 const isCurrent = computed(() => !!item.value && player.session?.libraryItemId === item.value.id && !player.session.episodeId)
@@ -175,7 +176,7 @@ async function toggleFinished() {
               {{ playLabel() }}
             </button>
             <RouterLink
-              v-if="readable && !auth.offline"
+              v-if="readable && (!auth.offline || downloads.hasEbook(item.id))"
               :to="{ name: 'reader', params: { id: item.id } }"
               :class="audio ? 'secondary' : 'flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong'"
             >
@@ -184,6 +185,7 @@ async function toggleFinished() {
             <button v-else-if="ebook && !auth.offline" class="secondary" :title="`The reader can't open ${ebook.ebookFormat.toUpperCase()} files`" @click="downloadEbook">
               <Icon name="download" class="h-5 w-5" />Download {{ ebook.ebookFormat.toUpperCase() }}
             </button>
+            <DownloadButton v-if="readable && !auth.offline" :item-id="item.id" ebook />
             <DownloadButton v-if="audio" :item-id="item.id" />
             <button v-if="audio" class="secondary" :class="{ 'text-accent': queued }" @click="toggleQueue">
               <Icon name="queue" class="h-5 w-5" />{{ queued ? 'Queued' : 'Add to queue' }}

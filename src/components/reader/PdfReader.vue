@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { pdfWorkerUrl } from './pdfWorker'
 import Icon from '@/components/Icon.vue'
 
 // PDF via pdf.js: one page at a time, fitted to the window, with zoom.
@@ -9,7 +9,7 @@ import Icon from '@/components/Icon.vue'
 const props = defineProps<{ data: ArrayBuffer; start: string | null }>()
 const emit = defineEmits<{ relocate: [location: string, fraction: number] }>()
 
-GlobalWorkerOptions.workerSrc = workerUrl
+GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 const box = ref<HTMLDivElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
