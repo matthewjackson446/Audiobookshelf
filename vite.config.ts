@@ -36,8 +36,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
-          // hls.js is only needed for transcoded streams; fetch it on demand instead of precaching.
-          globIgnores: ['**/hls-*.js'],
+          // hls.js (transcoded streams) and the ebook readers are only needed sometimes; fetch them on demand instead of precaching.
+          globIgnores: ['**/hls-*.js', '**/EpubReader-*.js', '**/PdfReader-*.js'],
           // Never answer server requests with the app shell.
           navigateFallbackDenylist: SERVER_PATHS.map((p) => new RegExp(`^${p.replace('.', '\.')}(/|$)`)),
           runtimeCaching: [

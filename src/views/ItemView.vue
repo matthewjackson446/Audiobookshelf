@@ -3,12 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
 import type { LibraryItem } from '@/api/types'
 import { formatDuration, formatTime, stripHtml } from '@/lib/format'
+import { hasAudio, hasEbook, readableFormat } from '@/lib/media'
 import { isNetworkError } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { useDownloads } from '@/stores/downloads'
 import { usePendingProgress } from '@/stores/pendingProgress'
 import { usePlayer } from '@/stores/player'
 import { queueEntry, useQueue } from '@/stores/queue'
+import AddToListDialog from '@/components/AddToListDialog.vue'
 import DownloadButton from '@/components/DownloadButton.vue'
 import EpisodeRow from '@/components/EpisodeRow.vue'
 import Icon from '@/components/Icon.vue'
@@ -52,6 +54,18 @@ const percent = computed(() => {
 const queued = computed(() => !!item.value && queue.has(item.value.id))
 const bookmarks = computed(() => (item.value ? auth.bookmarksFor(item.value.id) : []))
 const isBook = computed(() => item.value?.mediaType === 'book')
+const audio = computed(() => !!item.value && hasAudio(item.value))
+const ebook = computed(() => (item.value && hasEbook(item.value) ? item.value.media.ebookFile : null))
+const readable = computed(() => (item.value ? readableFormat(item.value) : null))
+// Reading progress: the live copy, or the one fetched with the item, whichever is newer.
+const readPercent = computed(() => {
+  if (!item.value) return 0
+  const live = auth.progressFor(item.value.id)
+  const fetched = item.value.userMediaProgress
+  const p = !live ? fetched : !fetched ? live : live.lastUpdate >= fetched.lastUpdate ? live : fetched
+  return Math.round((p?.ebookProgress ?? 0) * 100)
+})
+const addingTo = ref(false)
 const isCurrent = computed(() => !!item.value && player.session?.libraryItemId === item.value.id && !player.session.episodeId)
 
 // Podcast episodes: filter and sort.
@@ -84,6 +98,20 @@ function playLabel() {
   if (isCurrent.value) return player.playing ? 'Pause' : 'Resume'
   if (progress.value?.isFinished) return 'Listen again'
   return progress.value?.currentTime ? `Continue · ${formatTime(progress.value.duration - progress.value.currentTime)} left` : 'Play'
+}
+
+function readLabel() {
+  if (readPercent.value >= 100) return 'Read again'
+  return readPercent.value > 0 ? `Continue reading · ${readPercent.value}%` : 'Read'
+}
+
+/** Save the ebook file (for formats the reader can't open). It needs the bearer token, so fetch then save. */
+async function downloadEbook() {
+  if (!item.value || !ebook.value) return
+  const blob = new Blob([await abs.ebook(item.value.id)])
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: ebook.value.metadata.filename })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }
 
 function playFrom(start: number) {
@@ -142,13 +170,26 @@ async function toggleFinished() {
           </dl>
 
           <div v-if="isBook" class="flex flex-wrap items-center gap-3 pt-2">
-            <button class="flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong" @click="player.play(item.id)">
+            <button v-if="audio" class="flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong" @click="player.play(item.id)">
               <Icon :name="isCurrent && player.playing ? 'pause' : 'play'" class="h-5 w-5" />
               {{ playLabel() }}
             </button>
-            <DownloadButton :item-id="item.id" />
-            <button class="secondary" :class="{ 'text-accent': queued }" @click="toggleQueue">
+            <RouterLink
+              v-if="readable && !auth.offline"
+              :to="{ name: 'reader', params: { id: item.id } }"
+              :class="audio ? 'secondary' : 'flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-ink-950 shadow-lg transition hover:bg-accent-strong'"
+            >
+              <Icon name="read" class="h-5 w-5" />{{ readLabel() }}
+            </RouterLink>
+            <button v-else-if="ebook && !auth.offline" class="secondary" :title="`The reader can't open ${ebook.ebookFormat.toUpperCase()} files`" @click="downloadEbook">
+              <Icon name="download" class="h-5 w-5" />Download {{ ebook.ebookFormat.toUpperCase() }}
+            </button>
+            <DownloadButton v-if="audio" :item-id="item.id" />
+            <button v-if="audio" class="secondary" :class="{ 'text-accent': queued }" @click="toggleQueue">
               <Icon name="queue" class="h-5 w-5" />{{ queued ? 'Queued' : 'Add to queue' }}
+            </button>
+            <button v-if="!auth.offline" class="secondary" @click="addingTo = true">
+              <Icon name="playlist" class="h-5 w-5" />Add to…
             </button>
             <button v-if="!auth.offline" class="secondary" @click="toggleFinished">
               <Icon name="check" class="h-5 w-5" />{{ progress?.isFinished ? 'Mark not finished' : 'Mark finished' }}
@@ -159,12 +200,17 @@ async function toggleFinished() {
               <Icon name="play" class="h-5 w-5" /> Play latest: {{ latestUnplayed.title }}
             </button>
           </div>
-          <div v-if="isBook && progress && !progress.isFinished && percent > 0" class="max-w-sm">
+          <div v-if="isBook && audio && progress && !progress.isFinished && percent > 0" class="max-w-sm">
             <div class="h-1.5 overflow-hidden rounded-full bg-ink-800"><div class="h-full bg-accent" :style="{ width: `${percent * 100}%` }" /></div>
             <p class="mt-1 text-xs text-ink-500">{{ Math.round(percent * 100) }}% listened</p>
           </div>
+          <div v-if="isBook && readable && progress && !progress.isFinished && readPercent > 0" class="max-w-sm">
+            <div class="h-1.5 overflow-hidden rounded-full bg-ink-800"><div class="h-full bg-accent/70" :style="{ width: `${readPercent}%` }" /></div>
+            <p class="mt-1 text-xs text-ink-500">{{ readPercent }}% read</p>
+          </div>
         </div>
       </section>
+      <AddToListDialog v-if="addingTo" :item="item" @close="addingTo = false" />
 
       <p v-if="meta.description" class="max-w-3xl leading-relaxed whitespace-pre-line text-ink-300">{{ stripHtml(meta.description) }}</p>
 

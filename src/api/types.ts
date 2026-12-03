@@ -10,6 +10,8 @@ export interface User {
   token?: string
   mediaProgress?: MediaProgress[]
   bookmarks?: Bookmark[]
+  /** Collections need update (edit) and delete permission; playlists are the user's own. */
+  permissions?: { update?: boolean; delete?: boolean; download?: boolean }
 }
 
 export interface Bookmark {
@@ -63,6 +65,10 @@ export interface MediaProgress {
   currentTime: number
   isFinished: boolean
   lastUpdate: number
+  /** Reading position: an EPUB CFI, or a page number for PDFs. */
+  ebookLocation?: string | null
+  /** Reading progress, 0–1. */
+  ebookProgress?: number | null
 }
 
 export interface Chapter {
@@ -120,10 +126,20 @@ export interface LibraryItem {
     episodes?: PodcastEpisode[]
     /** On expanded items: the audio files in play order, each with a downloadable contentUrl. */
     tracks?: AudioTrack[]
+    /** On expanded items: the primary ebook. */
+    ebookFile?: EbookFile | null
+    /** On minified items: the primary ebook's format. */
+    ebookFormat?: string | null
   }
   userMediaProgress?: MediaProgress | null
   /** Present on items returned in shelves for podcast episodes. */
   recentEpisode?: PodcastEpisode
+}
+
+export interface EbookFile {
+  ino: string
+  ebookFormat: string
+  metadata: { filename: string; ext: string; size?: number }
 }
 
 export interface Paged<T> {
@@ -208,4 +224,10 @@ export interface PlaybackSession {
   audioTracks: AudioTrack[]
   chapters: Chapter[]
   libraryItem: LibraryItem
+}
+
+/** Identifies a playlist entry: a book, or a podcast episode. */
+export interface PlaylistRef {
+  libraryItemId: string
+  episodeId?: string | null
 }

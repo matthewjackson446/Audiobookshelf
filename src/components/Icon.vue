@@ -28,6 +28,10 @@ const PATHS = {
   library: { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-.8 2.6 15.6-3.5.8z', fill: false },
   collection: { d: 'M3 7h18v13H3zM6 4h12M8 1h8', fill: false },
   playlist: { d: 'M3 6h12M3 12h12M3 18h7M17 17a2 2 0 1 0 4 0V8l-4 1', fill: false },
+  read: { d: 'M2 5c3-1.5 7-1.5 10 1 3-2.5 7-2.5 10-1v14c-3-1.5-7-1.5-10 1-3-2.5-7-2.5-10-1zM12 6v14', fill: false },
+  edit: { d: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', fill: false },
+  plus: { d: 'M12 5v14M5 12h14', fill: false },
+  grip: { d: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01', fill: false },
   filter: { d: 'M3 5h18l-7 8v6l-4 2v-8z', fill: false },
   spinner: { d: 'M12 3a9 9 0 1 0 9 9', fill: false }
 } as const

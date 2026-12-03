@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasAudio } from '@/lib/media'
 import { computed, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
 import type { LibraryItem, Series } from '@/api/types'
@@ -39,8 +40,8 @@ const nextUp = computed(
   () =>
     books.value.find((b) => {
       const p = auth.progressFor(b.id)
-      return p && !p.isFinished && p.progress > 0
-    }) ?? books.value.find((b) => !auth.progressFor(b.id)?.isFinished)
+      return hasAudio(b) && p && !p.isFinished && p.progress > 0
+    }) ?? books.value.find((b) => hasAudio(b) && !auth.progressFor(b.id)?.isFinished)
 )
 </script>
 

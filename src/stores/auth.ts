@@ -19,6 +19,9 @@ export const useAuth = defineStore('auth', () => {
   const offline = ref(false)
 
   const isLoggedIn = computed(() => !!user.value)
+  // As the server checks them: collections need these; playlists are always the user's own.
+  const canUpdate = computed(() => !!user.value?.permissions?.update)
+  const canDelete = computed(() => !!user.value?.permissions?.delete)
   const currentLibrary = computed(() => libraries.value.find((l) => l.id === currentLibraryId.value) ?? libraries.value[0] ?? null)
 
   function setToken(t: string | null) {
@@ -131,6 +134,8 @@ export const useAuth = defineStore('auth', () => {
     currentLibraryId,
     isLoggedIn,
     offline,
+    canUpdate,
+    canDelete,
     setToken,
     setLibrary,
     progressFor,

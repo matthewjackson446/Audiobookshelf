@@ -26,6 +26,14 @@ mkdir -p "/podcasts/The Test Show"
 for n in 1 2 3; do ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((200+n*50)):duration=30" -b:a 32k -metadata title="Episode $n" "/podcasts/The Test Show/Episode $n.mp3"; done
 '
 
+# Two ebook-only books: an EPUB and a PDF.
+EBOOKS=$(mktemp -d)
+node "$(dirname "$0")/make-ebooks.mjs" "$EBOOKS" >/dev/null
+docker exec "$NAME" mkdir -p "/audiobooks/Sam Author/The Paper Garden" "/audiobooks/Jane Writer/Field Notes"
+docker cp "$EBOOKS/paper-garden.epub" "$NAME:/audiobooks/Sam Author/The Paper Garden/The Paper Garden.epub"
+docker cp "$EBOOKS/field-notes.pdf" "$NAME:/audiobooks/Jane Writer/Field Notes/Field Notes.pdf"
+rm -rf "$EBOOKS"
+
 node "$(dirname "$0")/setup-abs.mjs" "http://localhost:$PORT"
 
 # The server caches each library's genre/narrator lists for 30 minutes from the first scan, before the
