@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    window::{ProgressBarState, ProgressBarStatus},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Builder, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Position, Runtime, Size, Url,
     WebviewWindowBuilder, Window, WindowEvent,
@@ -12,7 +13,7 @@ use tauri::{
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::{main_window, page, save_settings, Settings, State, UpdateInfo};
+use crate::{main_window, page, save_settings, DownloadState, Settings, State, UpdateInfo};
 
 const TRAY: &str = "tray";
 const NORMAL_SIZE: (f64, f64) = (1280.0, 820.0);
@@ -154,6 +155,19 @@ pub fn apply_mini<R: Runtime>(app: &AppHandle<R>, on: bool) {
     }
     let _ = w.show();
     page(app, &format!("setMini({on})"));
+}
+
+/// Downloads in progress show as a progress bar on Shelf's taskbar button.
+pub fn download_progress<R: Runtime>(app: &AppHandle<R>, state: &DownloadState) {
+    let Some(w) = main_window(app) else { return };
+    let received: u64 = state.items.iter().map(|i| i.received).sum();
+    let total: u64 = state.items.iter().map(|i| i.total).sum();
+    let bar = match (state.items.is_empty(), total) {
+        (true, _) => ProgressBarState { status: Some(ProgressBarStatus::None), progress: None },
+        (false, 0) => ProgressBarState { status: Some(ProgressBarStatus::Indeterminate), progress: None },
+        (false, t) => ProgressBarState { status: Some(ProgressBarStatus::Normal), progress: Some((received * 100 / t).min(100)) },
+    };
+    let _ = w.set_progress_bar(bar);
 }
 
 fn updater<R: Runtime>(app: &AppHandle<R>) -> Result<tauri_plugin_updater::Updater, String> {

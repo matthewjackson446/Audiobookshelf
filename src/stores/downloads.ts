@@ -26,11 +26,63 @@ export interface Download {
   duration: number
   bytes: number
   downloadedAt: number
+  /** How many pieces each file was saved in (track index, 'ebook'), 1 when absent (see save()). */
+  parts?: Record<string, number>
 }
 
 export const downloadKey = (itemId: string, episodeId?: string | null) => (episodeId ? `${itemId}:${episodeId}` : itemId)
 export const ebookKey = (itemId: string) => `${itemId}:ebook`
 const fileUrl = (key: string, part: string | number) => `/offline/${encodeURIComponent(key)}/${part}`
+
+/**
+ * Files are saved in pieces of this size, each its own Cache Storage entry. Android's WebView can't store one
+ * entry much bigger than a few hundred MB (the write fails with a network error), and audiobooks are often 1 GB+.
+ */
+const PART_SIZE = 16 << 20
+const partUrl = (url: string, i: number) => (i ? `${url}~${i}` : url)
+
+/**
+ * Save a download into Cache Storage as it arrives, in PART_SIZE pieces, counting bytes as they come in.
+ * Returns how many pieces were written. Only one piece is held in memory at a time.
+ */
+async function save(cache: Cache, url: string, res: Response, type: string, progress: (bytes: number) => void) {
+  const reader = res.body!.getReader()
+  let parts = 0
+  let pending: Uint8Array[] = []
+  let size = 0
+  const flush = async () => {
+    await cache.put(partUrl(url, parts++), new Response(new Blob(pending as BlobPart[], { type }), { headers: { 'Content-Type': type } }))
+    pending = []
+    size = 0
+  }
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    progress(value.byteLength)
+    pending.push(value)
+    size += value.byteLength
+    if (size >= PART_SIZE) await flush()
+  }
+  if (size || !parts) await flush()
+  return parts
+}
+
+/** A saved file as one Blob, joined from its pieces (the joined Blob refers to them rather than copying), or null. */
+async function load(cache: Cache, url: string, parts = 1) {
+  const blobs: Blob[] = []
+  for (let i = 0; i < parts; i++) {
+    const res = await cache.match(partUrl(url, i))
+    if (!res) return null
+    blobs.push(await res.blob())
+  }
+  return blobs.length === 1 ? blobs[0] : new Blob(blobs, { type: blobs[0].type })
+}
+
+/** Remove every saved file of a download. */
+async function purge(cache: Cache, key: string) {
+  const prefix = fileUrl(key, '')
+  await Promise.all((await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith(prefix)).map((r) => cache.delete(r)))
+}
 
 /** Load the reader page and the reader for this format, so they work offline later. */
 async function warmReader(format: string) {
@@ -49,7 +101,7 @@ async function warmReader(format: string) {
 export const useDownloads = defineStore('downloads', () => {
   const index = reactive<Record<string, Download>>(JSON.parse(localStorage.getItem(INDEX_KEY) ?? '{}'))
   /** In-flight downloads: bytes received of total. */
-  const active = reactive<Record<string, { received: number; total: number; controller: AbortController }>>({})
+  const active = reactive<Record<string, { title: string; received: number; total: number; controller: AbortController }>>({})
   const errors = reactive<Record<string, string>>({})
   const usage = ref<{ used: number; quota: number } | null>(null)
 
@@ -73,7 +125,7 @@ export const useDownloads = defineStore('downloads', () => {
     if (index[key] || active[key]) return
     delete errors[key]
     const controller = new AbortController()
-    active[key] = { received: 0, total: 0, controller }
+    active[key] = { title: '', received: 0, total: 0, controller }
     const cache = await caches.open(CACHE)
     try {
       // Ask the browser not to clear downloads when space runs low (granted silently for installed apps).
@@ -82,22 +134,16 @@ export const useDownloads = defineStore('downloads', () => {
       const item = await abs.item(itemId)
       const episode = episodeId ? item.media.episodes?.find((e) => e.id === episodeId) : null
       const tracks: AudioTrack[] = episode ? (episode.audioTrack ? [episode.audioTrack] : []) : (item.media.tracks ?? [])
+      active[key].title = episode?.title ?? item.media.metadata.title
       if (!tracks.length) throw new Error('Nothing to download for this item.')
       active[key].total = tracks.reduce((t, tr) => t + (tr.metadata?.size ?? 0), 0)
 
+      const parts: Record<string, number> = {}
       for (const track of tracks) {
         const res = await authFetch(track.contentUrl, { signal: controller.signal })
         if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`)
-        const reader = res.body.getReader()
-        const chunks: BlobPart[] = []
-        for (;;) {
-          const { done, value } = await reader.read()
-          if (done) break
-          chunks.push(value)
-          active[key].received += value.byteLength
-        }
         const type = track.mimeType || res.headers.get('content-type') || 'audio/mpeg'
-        await cache.put(fileUrl(key, track.index), new Response(new Blob(chunks, { type }), { headers: { 'Content-Type': type } }))
+        parts[track.index] = await save(cache, fileUrl(key, track.index), res, type, (n) => (active[key].received += n))
       }
 
       const cover = abs.coverUrl(item, 800)
@@ -119,11 +165,12 @@ export const useDownloads = defineStore('downloads', () => {
         chapters: episode ? [] : (item.media.chapters ?? []),
         duration: tracks.reduce((t, tr) => t + tr.duration, 0),
         bytes: active[key].received,
-        downloadedAt: Date.now()
+        downloadedAt: Date.now(),
+        parts
       }
       saveIndex()
     } catch (e) {
-      await Promise.all((await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith(fileUrl(key, ''))).map((r) => cache.delete(r)))
+      await purge(cache, key)
       if (!controller.signal.aborted) errors[key] = e instanceof Error ? e.message : String(e)
     } finally {
       delete active[key]
@@ -137,19 +184,18 @@ export const useDownloads = defineStore('downloads', () => {
     if (index[key] || active[key]) return
     delete errors[key]
     const controller = new AbortController()
-    active[key] = { received: 0, total: 0, controller }
+    active[key] = { title: '', received: 0, total: 0, controller }
     const cache = await caches.open(CACHE)
     try {
       navigator.storage?.persist?.().catch(() => {})
       const item = await abs.item(itemId)
       const file = item.media.ebookFile
       if (!file) throw new Error('This book has no ebook.')
+      active[key].title = item.media.metadata.title
       active[key].total = file.metadata.size ?? 0
       const res = await authFetch(`/api/items/${itemId}/ebook`, { signal: controller.signal })
-      if (!res.ok) throw new Error(`Download failed (${res.status})`)
-      const blob = await res.blob()
-      active[key].received = blob.size
-      await cache.put(fileUrl(key, 'ebook'), new Response(blob, { headers: { 'Content-Type': res.headers.get('content-type') || 'application/octet-stream' } }))
+      if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`)
+      const parts = await save(cache, fileUrl(key, 'ebook'), res, res.headers.get('content-type') || 'application/octet-stream', (n) => (active[key].received += n))
       const cover = abs.coverUrl(item, 800)
       if (cover) {
         const c = await fetch(cover).catch(() => null)
@@ -171,12 +217,13 @@ export const useDownloads = defineStore('downloads', () => {
         tracks: [],
         chapters: [],
         duration: 0,
-        bytes: blob.size,
-        downloadedAt: Date.now()
+        bytes: active[key].received,
+        downloadedAt: Date.now(),
+        parts: { ebook: parts }
       }
       saveIndex()
     } catch (e) {
-      await Promise.all([cache.delete(fileUrl(key, 'ebook')), cache.delete(fileUrl(key, 'cover'))])
+      await purge(cache, key)
       if (!controller.signal.aborted) errors[key] = e instanceof Error ? e.message : String(e)
     } finally {
       delete active[key]
@@ -186,8 +233,9 @@ export const useDownloads = defineStore('downloads', () => {
 
   /** A downloaded ebook's bytes, or null. */
   async function ebookData(itemId: string) {
-    const res = await (await caches.open(CACHE)).match(fileUrl(ebookKey(itemId), 'ebook'))
-    return res ? res.arrayBuffer() : null
+    const key = ebookKey(itemId)
+    const blob = await load(await caches.open(CACHE), fileUrl(key, 'ebook'), index[key]?.parts?.ebook)
+    return blob ? blob.arrayBuffer() : null
   }
 
   function cancel(itemId: string, episodeId?: string | null) {
@@ -209,8 +257,7 @@ export const useDownloads = defineStore('downloads', () => {
   async function removeKey(key: string) {
     const d = index[key]
     if (!d) return
-    const cache = await caches.open(CACHE)
-    await Promise.all([...d.tracks.map((t) => cache.delete(fileUrl(key, t.index))), cache.delete(fileUrl(key, 'cover')), cache.delete(fileUrl(key, 'ebook'))])
+    await purge(await caches.open(CACHE), key)
     delete index[key]
     saveIndex()
     refreshUsage()
@@ -218,8 +265,8 @@ export const useDownloads = defineStore('downloads', () => {
 
   /** An object URL for a downloaded file (track index or 'cover'), or null. Caller revokes it. */
   async function fileObjectUrl(key: string, part: number | 'cover') {
-    const res = await (await caches.open(CACHE)).match(fileUrl(key, part))
-    return res ? URL.createObjectURL(await res.blob()) : null
+    const blob = await load(await caches.open(CACHE), fileUrl(key, part), index[key]?.parts?.[part])
+    return blob ? URL.createObjectURL(blob) : null
   }
 
   refreshUsage()

@@ -1,5 +1,6 @@
 import { reactive, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
+import { useDownloads } from '@/stores/downloads'
 import { usePlayer } from '@/stores/player'
 
 // Hooks for the Windows and Android apps (native/, a Tauri shell around this site). In a browser nothing here does
@@ -120,8 +121,44 @@ export function installNativeHooks() {
     pause: () => player.session && player.playing && player.toggle(),
     skip: (direction: number) => player.session && (direction < 0 ? player.skipBack() : player.skipForward()),
     seek: (time: number) => player.session && player.seek(time),
-    setMini: (on: boolean) => (mini.value = on)
+    setMini: (on: boolean) => (mini.value = on),
+    cancelDownloads: () => Object.values(downloads.active).forEach((d) => d.controller.abort())
   }
+
+  // Downloads in progress: Android shows a notification with a progress bar (and keeps the app running in the
+  // background until they finish); Windows shows progress on the taskbar button.
+  const downloads = useDownloads()
+  const items = () =>
+    Object.entries(downloads.active).map(([key, d]) => ({ key, title: d.title || null, received: d.received, total: d.total }))
+  let lastProgress = 0
+  // Titles of downloads in progress, for the "Download failed" notification after they leave `active`.
+  const endedTitles: Record<string, string> = {}
+  watch(
+    () => Object.keys(downloads.active),
+    (now, before) => {
+      // A download started or ended: report it straight away, with how the one that ended went.
+      const ended = before.find((k) => !now.includes(k))
+      const title = ended ? (downloads.index[ended]?.title ?? endedTitles[ended] ?? null) : null
+      const finished = !ended
+        ? undefined
+        : downloads.index[ended]
+          ? { title, ok: true, error: null }
+          : downloads.errors[ended]
+            ? { title, ok: false, error: downloads.errors[ended] }
+            : undefined // cancelled
+      lastProgress = Date.now()
+      void invoke('download_state', { state: { items: items(), finished } })
+    }
+  )
+  watch(
+    () => Object.values(downloads.active).reduce((t, d) => t + d.received, 0),
+    () => {
+      for (const [key, d] of Object.entries(downloads.active)) if (d.title) endedTitles[key] = d.title
+      if (Date.now() - lastProgress < 1000) return
+      lastProgress = Date.now()
+      void invoke('download_state', { state: { items: items() } })
+    }
+  )
 
   if (isDesktop) {
     // The window may already be the mini player when the page (re)loads, e.g. after a deploy updates it.
