@@ -1,0 +1,20 @@
+# Shelf on Unraid (Tower). Lives at /mnt/user/appdata/shelf/docker-compose.yml.
+# SHELF_SRC and SHELF_VERSION come from .env next to this file, written by deploy.sh.
+name: shelf
+
+services:
+  shelf:
+    build: ${SHELF_SRC:?run deploy.sh}
+    image: shelf:${SHELF_VERSION:-local}
+    container_name: shelf
+    restart: unless-stopped
+    ports:
+      - "13380:80"
+    environment:
+      # The official Audiobookshelf container on br0. Host access to custom networks is on,
+      # so this bridge container can reach it.
+      ABS_UPSTREAM: http://192.168.1.201:80
+      TZ: Europe/London
+    labels:
+      net.unraid.docker.webui: http://[IP]:[PORT:13380]/
+      net.unraid.docker.icon: https://raw.githubusercontent.com/advplyr/audiobookshelf/master/client/static/icon.svg
