@@ -1,4 +1,4 @@
-# Type-checks and builds every push and pull request, so a broken change never reaches Tower.
+# Type-checks and builds every push and pull request, so a broken change never gets deployed.
 name: Build
 
 on:

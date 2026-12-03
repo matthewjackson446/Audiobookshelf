@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { abs } from '@/api/abs'
 import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
+import { app, changeServer, checkForUpdate, installUpdate } from '@/lib/native'
 import { online } from '@/lib/network'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
@@ -190,6 +191,37 @@ async function logout() {
         </label>
       </div>
     </section>
+
+    <section v-if="app.info" class="space-y-4" aria-labelledby="app-h">
+      <h2 id="app-h" class="text-xl font-semibold">{{ app.info.platform === 'android' ? 'Android app' : 'Windows app' }}</h2>
+      <div class="divide-y divide-ink-800 rounded-xl bg-ink-900">
+        <div class="setting">
+          <span>
+            Version {{ app.info.version }}
+            <small class="block text-ink-500">
+              <template v-if="!app.info.updates">This build doesn't update itself.</template>
+              <template v-else-if="app.checking">Checking for updates…</template>
+              <template v-else-if="app.update">Version {{ app.update.version }} is available.</template>
+              <template v-else>Up to date.</template>
+              <span v-if="app.error" class="text-red-300"> {{ app.error }}</span>
+            </small>
+          </span>
+          <button v-if="app.update" class="btn-small bg-accent font-medium text-ink-950 hover:bg-accent-strong" :disabled="app.installing" @click="installUpdate">
+            {{ app.installing ? 'Downloading…' : 'Update' }}
+          </button>
+          <button v-else-if="app.info.updates" class="btn-small border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100" :disabled="app.checking" @click="checkForUpdate">
+            Check now
+          </button>
+        </div>
+        <div class="setting">
+          <span>
+            Server
+            <small class="block break-all text-ink-500">{{ app.info.server }}</small>
+          </span>
+          <button class="btn-small border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100" @click="changeServer">Change</button>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -197,6 +229,9 @@ async function logout() {
 @reference '../styles.css';
 .setting {
   @apply flex items-center justify-between gap-4 px-4 py-3 text-sm;
+}
+.btn-small {
+  @apply shrink-0 rounded-full px-3 py-1.5 text-xs disabled:opacity-50;
 }
 .field {
   @apply rounded-md bg-ink-800 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent/60;

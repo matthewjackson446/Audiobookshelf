@@ -1,4 +1,5 @@
-FROM node:22-alpine AS build
+# The app is static, so it is built once on the build machine for every image platform.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

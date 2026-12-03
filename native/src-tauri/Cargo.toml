@@ -1,0 +1,31 @@
+[package]
+name = "shelf-app"
+version = "0.1.0"
+description = "Windows and Android apps for Shelf"
+license = "GPL-3.0-or-later"
+edition = "2021"
+
+[lib]
+name = "shelf_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Windows (and other desktop) only: tray launch at login, one instance, self-update.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

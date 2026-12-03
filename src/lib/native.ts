@@ -1,0 +1,159 @@
+import { reactive, ref, watch } from 'vue'
+import { abs } from '@/api/abs'
+import { usePlayer } from '@/stores/player'
+
+// Hooks for the Windows and Android apps (native/, a Tauri shell around this site). In a browser nothing here does
+// anything. The app drives the page through window.shelfDesktop (tray menu, mini player, Android's media
+// notification and lock screen) and the page tells the app what's playing.
+
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+const tauri = (window as unknown as { __TAURI__?: { core?: { invoke?: Invoke } } }).__TAURI__
+
+/** Running inside the Windows or Android app. */
+export const isNative = !!tauri?.core?.invoke
+/** Running inside the Windows app (tray, mini player). */
+export const isDesktop = isNative && !/Android/i.test(navigator.userAgent)
+/** Running inside the Android app. */
+export const isAndroid = isNative && !isDesktop
+/** The window is the small always-on-top mini player. */
+export const mini = ref(false)
+
+/** Calls an app command; resolves to undefined in a browser, or when an older app doesn't have the command. */
+const invoke = <T = unknown>(cmd: string, args?: Record<string, unknown>) =>
+  (tauri?.core?.invoke?.(cmd, args).catch(() => undefined) ?? Promise.resolve(undefined)) as Promise<T | undefined>
+
+/** Ask the app to switch the window into or out of the mini player. */
+export function setMini(on: boolean) {
+  return invoke('set_mini', { on })
+}
+
+/** Start moving the (borderless) mini player window with the mouse. */
+export function dragWindow() {
+  return invoke('drag_window')
+}
+
+/** Hide the window to the tray; playback carries on. */
+export function hideWindow() {
+  return invoke('hide_window')
+}
+
+export interface AppInfo {
+  platform: string
+  version: string
+  /** This build can update itself from the project's releases. */
+  updates: boolean
+  server: string | null
+}
+
+/** The app's version and update state, for the You page and the update banner. */
+export const app = reactive({
+  info: null as AppInfo | null,
+  update: null as { version: string; notes?: string | null } | null,
+  checking: false,
+  installing: false,
+  error: null as string | null,
+  /** The user closed the banner for this version. */
+  dismissed: localStorage.getItem('shelf.updateDismissed')
+})
+
+export async function checkForUpdate() {
+  if (!app.info?.updates) return
+  app.checking = true
+  app.error = null
+  try {
+    app.update = (await tauri!.core!.invoke!('check_update')) as typeof app.update
+  } catch (e) {
+    app.error = String(e)
+  } finally {
+    app.checking = false
+  }
+}
+
+/** Windows restarts into the new version; Android shows the system's install screen. */
+export async function installUpdate() {
+  app.installing = true
+  app.error = null
+  try {
+    await tauri!.core!.invoke!('install_update')
+  } catch (e) {
+    app.error = String(e)
+  } finally {
+    app.installing = false
+  }
+}
+
+export function dismissUpdate() {
+  if (!app.update) return
+  app.dismissed = app.update.version
+  localStorage.setItem('shelf.updateDismissed', app.update.version)
+}
+
+/** Forget this server and go back to the app's setup page. */
+export function changeServer() {
+  return invoke('reset_server')
+}
+
+const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000
+
+export function installNativeHooks() {
+  if (!isNative) return
+  const player = usePlayer()
+  ;(window as unknown as { shelfDesktop: unknown }).shelfDesktop = {
+    toggle: () => player.session && player.toggle(),
+    play: () => player.session && !player.playing && player.toggle(),
+    pause: () => player.session && player.playing && player.toggle(),
+    skip: (direction: number) => player.session && (direction < 0 ? player.skipBack() : player.skipForward()),
+    seek: (time: number) => player.session && player.seek(time),
+    setMini: (on: boolean) => (mini.value = on)
+  }
+
+  if (isDesktop) {
+    // The window may already be the mini player when the page (re)loads, e.g. after a deploy updates it.
+    void invoke('get_mini').then((on) => {
+      if (on === true) mini.value = true
+    })
+    watch(
+      () => (player.session ? `${player.session.displayTitle} · ${player.session.displayAuthor}` : null),
+      (title) => invoke('now_playing', { title }),
+      { immediate: true }
+    )
+  }
+
+  if (isAndroid) {
+    // Mirror the player into Android's media notification and lock screen. Ordinary progress isn't sent:
+    // Android moves the position along itself while playing. Seeks and any other change are.
+    const state = (position: number) => {
+      const s = player.session
+      const cover = s ? abs.coverUrl(s.libraryItem, 512) : null
+      return {
+        title: s?.displayTitle ?? null,
+        author: s?.displayAuthor ?? null,
+        cover: cover ? new URL(cover, location.href).href : null,
+        playing: player.playing,
+        position,
+        duration: player.duration,
+        rate: player.rate
+      }
+    }
+    let sent = { at: 0, time: 0 }
+    const send = () => {
+      sent = { at: Date.now(), time: player.currentTime }
+      void invoke('media_state', { state: state(player.currentTime) })
+    }
+    watch(() => JSON.stringify(state(0)), send, { immediate: true })
+    watch(
+      () => player.currentTime,
+      (t) => {
+        const expected = sent.time + (player.playing ? ((Date.now() - sent.at) / 1000) * player.rate : 0)
+        if (player.session && Math.abs(t - expected) > 3) send()
+      }
+    )
+  }
+
+  void invoke<AppInfo>('app_info').then((info) => {
+    if (!info) return
+    app.info = info
+    void checkForUpdate()
+    setInterval(checkForUpdate, UPDATE_CHECK_EVERY)
+  })
+}

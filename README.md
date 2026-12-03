@@ -51,7 +51,7 @@ take that long to appear in the filter menu.
 
 ```sh
 npm install
-cp .env.example .env.local   # set ABS_SERVER to your server, e.g. http://192.168.1.10:13378
+cp .env.example .env.local   # set ABS_SERVER to your Audiobookshelf server, e.g. http://192.168.1.10:13378
 npm run dev                  # http://localhost:5173
 ```
 
@@ -87,32 +87,45 @@ App icons are generated from `public/icon.svg` with `npx pwa-assets-generator`.
 
 ## Run next to your server (Docker)
 
+Each release publishes an image for amd64 and arm64:
+
+```sh
+docker run -d --name shelf -p 13380:80 -e ABS_UPSTREAM=http://192.168.1.10:13378 ghcr.io/<owner>/shelf:latest
+```
+
+`ABS_UPSTREAM` is your Audiobookshelf server as this container reaches it. nginx serves the app and forwards server
+paths there; your existing Audiobookshelf container and the official UI stay as they are. Open
+`http://<host>:13380`. For access from outside your network, put it behind your reverse proxy with websockets on.
+
+To build the image from this repo instead:
+
 ```sh
 cp docker-compose.example.yml docker-compose.yml   # set ABS_UPSTREAM
 docker compose up -d --build
 ```
 
-nginx serves the app and forwards server paths to `ABS_UPSTREAM`. Your existing Audiobookshelf container
-and the official UI stay as they are.
+### Deploy over SSH (Unraid or any Docker host)
 
-## Deploy to Tower (Unraid)
+`deploy/unraid/deploy.sh` sends the committed HEAD to a Docker host over SSH, builds it there and starts it. The
+host needs no GitHub access.
 
 ```sh
-deploy/unraid/deploy.sh   # from the repo root in Git Bash; deploys the committed HEAD
+cp deploy/unraid/deploy.env.example deploy/unraid/deploy.env   # SSH host, key, ABS_UPSTREAM, port (gitignored)
+deploy/unraid/deploy.sh
 ```
 
-The script sends the commit over SSH (`root@tower`, key `~/.ssh/unraid_claude`) to
-`/mnt/user/appdata/shelf-source/<sha>`. It then builds and starts the `shelf` container from
-`/mnt/user/appdata/shelf/docker-compose.yml` on port 13380, next to the official `audiobookshelf` container
-(192.168.1.201). Tower needs no GitHub access. The three newest source snapshots are kept.
+The source goes to `$SHELF_APPDATA/shelf-source/<sha>` (the three newest are kept) and the container runs from
+`$SHELF_APPDATA/shelf/docker-compose.yml`.
 
-Public access is through Nginx Proxy Manager: `shelf.mattjackson.me` → `http://192.168.1.9:13380`,
-with Websockets Support on.
+## Windows and Android apps
 
-## Windows app
+`native/` is a small [Tauri](https://tauri.app) app for Windows and Android: one window showing your own Shelf,
+plus what a browser can't do. The first run asks for your Shelf address (the one you open in a browser). The UI is
+loaded from there, so web app changes arrive when you update your Shelf server, and the app itself rarely changes.
+The page can call only the app's player and update commands. The You page shows the app's version, checks for
+updates and changes the server.
 
-`desktop/` is a small [Tauri](https://tauri.app) app: one window showing your deployed Shelf, plus what a browser tab
-can't do.
+**Windows**
 - **Tray icon:** play/pause, skip back/forward, the mini player, launch at login, change server, and quit. Left-click
   shows or hides the window.
 - **Closing the window hides it to the tray** and playback carries on. Use Quit in the tray menu to exit.
@@ -123,24 +136,58 @@ can't do.
 - **Launch at login:** starts hidden in the tray.
 - Media keys and the Windows media overlay work as they do in Edge (WebView2 reports playback to Windows).
 
-The first run asks for your Shelf address (e.g. `https://shelf.mattjackson.me`). It is saved in
-`%APPDATA%\me.mattjackson.shelf\settings.json`, and "Change server…" in the tray asks again. The UI is loaded from
-that address, so web app changes arrive with each deploy to Tower and the app only needs reinstalling when
-`desktop/` changes. The page can call only the app's player commands (mini player, tray tooltip), not change the
-server.
+**Android**
+- **Background playback** with a media notification and lock-screen controls (play/pause, skip, seek), from a
+  foreground media service. Android's WebView doesn't support the Media Session API, so a plain wrapper would lose
+  these. Swiping Shelf away from recent apps stops playback.
+- The back button goes back in Shelf. The page is kept clear of the status bar, navigation bar and keyboard.
 
-Build the installer (needs Rust and the Visual Studio C++ build tools; WebView2 is part of Windows 11):
+**Updates:** release builds check this repository's latest release (`latest.json`) at start-up and every 6 hours,
+and show a banner when there's a newer version. On Windows, Update downloads the installer, checks its signature and
+restarts into the new version. On Android, Update downloads the APK and opens Android's installer. The first time,
+Android asks you to allow installs from Shelf. Android only accepts the update if it's signed with the same key as the
+installed app. The feed is read without signing in, so the repository (or at least its releases) must be public.
+
+Neither app is code-signed by Microsoft or Google, so Windows SmartScreen ("More info" → "Run anyway") and Android
+("Install unknown apps") ask for confirmation the first time.
+
+### Build the apps
+
+Windows needs Rust and the Visual Studio C++ build tools (WebView2 is part of Windows 11). Android also needs the
+Android SDK, NDK and JDK 17 ([Tauri's prerequisites](https://tauri.app/start/prerequisites/)).
 
 ```sh
-cd desktop
+cd native
 npm install
-npm run build   # → src-tauri/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe
-npm run dev     # run without installing
+npm run build                       # Windows → src-tauri/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe
+npm run dev                         # Windows, without installing
+npx tauri android build --apk       # Android → src-tauri/gen/android/app/build/outputs/apk/universal/release/
+npx tauri android dev               # Android, on a connected phone or emulator
 ```
 
-The `Desktop` workflow builds the same installer on Windows when `desktop/` changes (or when run by hand) and
-attaches it to the run. It isn't code-signed, so Windows SmartScreen asks for confirmation the first time
-("More info" → "Run anyway").
+Local builds don't update themselves (they have no update feed), and an Android build without a release key is
+signed with the debug key. The `Apps` workflow builds both when `native/` changes.
+
+### Releases
+
+Push a version tag and the `Release` workflow builds the Windows installer, the Android APK and the Docker image,
+then publishes them as a GitHub release with `latest.json`, the update feed:
+
+```sh
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+Set up signing once, before the first release. **Keep both keys safe: without them, installed apps can't be updated
+and have to be reinstalled.**
+
+1. Updater key (Windows): `npx tauri signer generate -w ~/.tauri/shelf.key`. Add the private key file's contents as
+   the secret `TAURI_SIGNING_PRIVATE_KEY` and its password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Add the public
+   key (`shelf.key.pub`) as the repository **variable** `TAURI_UPDATER_PUBKEY`.
+2. Android key: `keytool -genkeypair -v -keystore shelf-release.jks -alias shelf -keyalg RSA -keysize 4096 -validity 36500`.
+   Add it base64-encoded as the secret `ANDROID_KEYSTORE` (`base64 -w0 shelf-release.jks`), plus
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`shelf`) and `ANDROID_KEY_PASSWORD`.
+
+Without these the workflow still publishes a release, but the apps in it don't update themselves.
 
 ## Keeping up with upstream
 `.github/workflows/upstream-watch.yml` runs daily and opens an issue (label `upstream`) for each new release
