@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { online } from './lib/network'
+import { installDesktopHooks, mini } from './lib/desktop'
 import { useAuth } from './stores/auth'
 import { useDownloads } from './stores/downloads'
 import { usePendingProgress } from './stores/pendingProgress'
 import { useLive } from './stores/live'
 import { usePlayer } from './stores/player'
 import FullPlayer from './components/FullPlayer.vue'
+import MiniPlayer from './components/MiniPlayer.vue'
 import Icon from './components/Icon.vue'
 import PlayerBar from './components/PlayerBar.vue'
 
@@ -16,6 +18,7 @@ const player = usePlayer()
 useLive()
 useDownloads()
 usePendingProgress() // uploads offline progress when the connection returns
+installDesktopHooks() // Windows app only
 const route = useRoute()
 const router = useRouter()
 const query = ref('')
@@ -54,7 +57,9 @@ async function logout() {
 </script>
 
 <template>
-  <div v-if="showShell" class="flex h-full flex-col">
+  <MiniPlayer v-if="showShell && mini" />
+  <!-- Kept mounted (v-show) under the mini player, so the page is as you left it. -->
+  <div v-if="showShell" v-show="!mini" class="flex h-full flex-col">
     <div class="flex min-h-0 flex-1">
       <aside class="hidden w-60 shrink-0 flex-col gap-6 border-r border-ink-800 bg-ink-900 p-4 md:flex">
         <RouterLink to="/" class="flex items-center gap-2 px-2 text-lg font-semibold">

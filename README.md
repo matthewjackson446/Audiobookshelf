@@ -107,6 +107,37 @@ The script sends the commit over SSH (`root@tower`, key `~/.ssh/unraid_claude`) 
 Public access is through Nginx Proxy Manager: `shelf.mattjackson.me` → `http://192.168.1.9:13380`,
 with Websockets Support on.
 
+## Windows app
+
+`desktop/` is a small [Tauri](https://tauri.app) app: one window showing your deployed Shelf, plus what a browser tab
+can't do.
+- **Tray icon:** play/pause, skip back/forward, the mini player, launch at login, change server, and quit. Left-click
+  shows or hides the window.
+- **Closing the window hides it to the tray** and playback carries on. Use Quit in the tray menu to exit.
+- **Mini player:** a small always-on-top window with the cover, scrubber and controls. The ^ button returns to the
+  full window.
+- **Launch at login:** starts hidden in the tray.
+- Media keys and the Windows media overlay work as they do in Edge (WebView2 reports playback to Windows).
+
+The first run asks for your Shelf address (e.g. `https://shelf.mattjackson.me`). It is saved in
+`%APPDATA%\me.mattjackson.shelf\settings.json`, and "Change server…" in the tray asks again. The UI is loaded from
+that address, so web app changes arrive with each deploy to Tower and the app only needs reinstalling when
+`desktop/` changes. The page can call only the app's player commands (mini player, tray tooltip), not change the
+server.
+
+Build the installer (needs Rust and the Visual Studio C++ build tools; WebView2 is part of Windows 11):
+
+```sh
+cd desktop
+npm install
+npm run build   # → src-tauri/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe
+npm run dev     # run without installing
+```
+
+The `Desktop` workflow builds the same installer on Windows when `desktop/` changes (or when run by hand) and
+attaches it to the run. It isn't code-signed, so Windows SmartScreen asks for confirmation the first time
+("More info" → "Run anyway").
+
 ## Keeping up with upstream
 `.github/workflows/upstream-watch.yml` runs daily and opens an issue (label `upstream`) for each new release
 of `advplyr/audiobookshelf` and `advplyr/audiobookshelf-app`. Each issue is a prompt to check the release notes
