@@ -42,6 +42,20 @@ docker compose up -d --build
 nginx serves the app and forwards server paths to `ABS_UPSTREAM`. Your existing Audiobookshelf container
 and the official UI stay as they are.
 
+## Deploy to Tower (Unraid)
+
+```sh
+deploy/unraid/deploy.sh   # from the repo root in Git Bash; deploys the committed HEAD
+```
+
+The script sends the commit over SSH (`root@tower`, key `~/.ssh/unraid_claude`) to
+`/mnt/user/appdata/shelf-source/<sha>`. It then builds and starts the `shelf` container from
+`/mnt/user/appdata/shelf/docker-compose.yml` on port 13380, next to the official `audiobookshelf` container
+(192.168.1.201). Tower needs no GitHub access. The three newest source snapshots are kept.
+
+Public access is through Nginx Proxy Manager: `shelf.mattjackson.me` → `http://192.168.1.9:13380`,
+with Websockets Support on.
+
 ## Keeping up with upstream
 `.github/workflows/upstream-watch.yml` runs daily and opens an issue (label `upstream`) for each new release
 of `advplyr/audiobookshelf` and `advplyr/audiobookshelf-app`. Each issue is a prompt to check the release notes
