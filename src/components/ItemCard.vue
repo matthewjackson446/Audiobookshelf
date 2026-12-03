@@ -4,6 +4,7 @@ import { abs } from '@/api/abs'
 import type { LibraryItem } from '@/api/types'
 import { usePlayer } from '@/stores/player'
 import { useAuth } from '@/stores/auth'
+import Icon from './Icon.vue'
 
 const props = defineProps<{ item: LibraryItem }>()
 const player = usePlayer()
@@ -12,10 +13,8 @@ const auth = useAuth()
 const cover = computed(() => abs.coverUrl(props.item))
 const meta = computed(() => props.item.media.metadata)
 const author = computed(() => meta.value.authorName ?? meta.value.author ?? '')
-// Shelf items don't carry progress, so fall back to the progress list on the signed-in user.
-const mediaProgress = computed(
-  () => props.item.userMediaProgress ?? auth.user?.mediaProgress?.find((p) => p.libraryItemId === props.item.id && !p.episodeId)
-)
+// The signed-in user's progress list is kept current by live updates; shelf items don't always carry progress.
+const mediaProgress = computed(() => auth.progressFor(props.item.id) ?? props.item.userMediaProgress)
 const progress = computed(() => mediaProgress.value?.progress ?? 0)
 const finished = computed(() => mediaProgress.value?.isFinished)
 const isBook = computed(() => props.item.mediaType === 'book')
@@ -29,13 +28,12 @@ const isCurrent = computed(() => player.session?.libraryItemId === props.item.id
       <div v-else class="flex h-full items-center justify-center p-3 text-center text-sm text-ink-300">{{ meta.title }}</div>
       <button
         v-if="isBook"
-        class="absolute right-2 bottom-2 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-ink-950 opacity-0 shadow-lg transition group-hover:opacity-100 focus:opacity-100"
+        class="absolute right-2 bottom-2 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-ink-950 shadow-lg transition max-md:h-9 max-md:w-9 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
         :class="{ 'opacity-100': isCurrent }"
         :aria-label="isCurrent && player.playing ? 'Pause' : 'Play'"
         @click.prevent="player.play(item.id)"
       >
-        <svg v-if="isCurrent && player.playing" viewBox="0 0 24 24" class="h-5 w-5 fill-current"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-        <svg v-else viewBox="0 0 24 24" class="ml-0.5 h-5 w-5 fill-current"><path d="M7 4.5v15l13-7.5z" /></svg>
+        <Icon :name="isCurrent && player.playing ? 'pause' : 'play'" class="h-5 w-5" :class="{ 'ml-0.5': !(isCurrent && player.playing) }" />
       </button>
       <div v-if="progress > 0 && !finished" class="absolute inset-x-0 bottom-0 h-1 bg-black/50">
         <div class="h-full bg-accent" :style="{ width: `${progress * 100}%` }" />

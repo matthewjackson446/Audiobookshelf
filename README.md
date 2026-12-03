@@ -4,19 +4,26 @@ A modern web client for a self-hosted [Audiobookshelf](https://github.com/advply
 built with Vue 3, Vite, TypeScript and Tailwind CSS 4. It replaces the server's built-in web UI (Nuxt 2 / Vue 2)
 and talks to the unchanged official server through its API. See [PROPOSAL.md](PROPOSAL.md) for why.
 
-## What works (milestone 1)
+## What works
 - Sign in with a local Audiobookshelf account. The token refreshes automatically.
-- Home: the personalised shelves of the current library (Continue listening, Recently added, …).
-- Browse a library with sorting and infinite scroll. Search a library.
-- Book details: chapters, description and progress, plus marking it finished or not finished.
-- Player: direct play and HLS transcoding, chapter-aware scrubber, ±10/30 s skips, playback speed.
-  Media keys / Windows media overlay via the Media Session API. Keyboard: Space, ←, →.
-- Progress syncs back to the server like the official client: after 20 s of listening, then every 10 s,
-  and on pause or close.
-- Podcast episodes can be played from the podcast's page.
+- **Home:** the library's personalised shelves (Continue listening, Recently added, Recent series, Newest authors, …).
+  On phones they scroll sideways.
+- **Browse:** books (sorting and infinite scroll), series in reading order (with a Continue/Start button), authors
+  (books grouped by series), and search.
+- **Book page:** chapters, bookmarks, description, series and author links, and marking it finished or not finished.
+- **Player:** direct play and HLS, chapter-aware scrubber, previous/next chapter, ±10/30 s skips, speed.
+  - Sleep timer: minutes or end of chapter. It fades out and only counts down while playing.
+  - Bookmarks are stored on the server, so the official apps see them too.
+  - Media keys and the Windows media overlay via the Media Session API. Keyboard: Space, ←, →.
+- **Phones:** bottom tab bar, compact player bar, and a full-screen player with chapters and bookmarks.
+- **Installable app (PWA):** install from Edge/Chrome on Windows, or "Add to Home Screen" on a phone. The app shell
+  and covers are cached.
+- **Live updates** over socket.io: progress from other devices and apps shows straight away. When nothing is playing,
+  the last unfinished book is offered for one-tap resume.
+- Progress syncs back like the official client: after 20 s of listening, then every 10 s, and on pause or close.
 
-Not yet: OpenID sign-in, live updates over socket.io, series/authors/collections pages, bookmarks,
-ebooks, admin and settings pages (use the official UI for those).
+Not yet: OpenID sign-in, collections and playlists, narrators, ebooks, offline downloads, and admin/settings pages
+(use the official UI for those).
 
 ## Develop
 
@@ -30,7 +37,11 @@ The dev server proxies the Audiobookshelf paths (`/api`, `/login`, `/auth`, `/pu
 `ABS_SERVER`, so the app and server share one origin. This app's own sign-in page is at `/signin`,
 because `/login` belongs to the server.
 
-`npm run build` type-checks and builds to `dist/`.
+`npm run build` type-checks and builds to `dist/` (with the service worker). `npm run preview` serves that build,
+with the same proxy, to test the installed-app behaviour. The `Build` workflow runs the same checks, plus a Docker
+build, on every push and pull request.
+
+App icons are generated from `public/icon.svg` with `npx pwa-assets-generator`.
 
 ## Run next to your server (Docker)
 

@@ -4,6 +4,7 @@ import { abs } from '@/api/abs'
 import type { LibraryItem } from '@/api/types'
 import { useAuth } from '@/stores/auth'
 import ItemCard from '@/components/ItemCard.vue'
+import LibraryTabs from '@/components/LibraryTabs.vue'
 
 const props = defineProps<{ libraryId: string }>()
 const auth = useAuth()
@@ -65,12 +66,13 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div class="space-y-6 p-6 lg:p-10">
+  <div class="space-y-6 p-5 lg:p-10">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-3xl font-semibold">{{ library?.name }}</h1>
         <p class="text-sm text-ink-500">{{ total }} {{ library?.mediaType === 'podcast' ? 'podcasts' : 'books' }}</p>
       </div>
+      <LibraryTabs v-if="library?.mediaType === 'book'" :library-id="libraryId" />
       <label class="flex items-center gap-2 text-sm text-ink-300">
         Sort
         <select v-model="sortIndex" class="rounded-md bg-ink-800 px-3 py-2">
@@ -79,7 +81,7 @@ onBeforeUnmount(() => observer?.disconnect())
       </label>
     </header>
 
-    <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8">
+    <div class="grid grid-cols-3 gap-4 sm:grid-cols-4 sm:gap-5 lg:grid-cols-6 2xl:grid-cols-8">
       <ItemCard v-for="item in items" :key="item.id" :item="item" />
       <template v-if="loading">
         <div v-for="n in 6" :key="'s' + n" class="aspect-square animate-pulse rounded-lg bg-ink-800" />

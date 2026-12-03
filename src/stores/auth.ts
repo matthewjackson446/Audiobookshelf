@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { abs } from '@/api/abs'
-import type { Library, User } from '@/api/types'
+import type { Bookmark, Library, MediaProgress, User } from '@/api/types'
 
 const TOKEN_KEY = 'shelf.token'
 const LIBRARY_KEY = 'shelf.libraryId'
@@ -20,6 +20,35 @@ export const useAuth = defineStore('auth', () => {
     token.value = t
     if (t) localStorage.setItem(TOKEN_KEY, t)
     else localStorage.removeItem(TOKEN_KEY)
+  }
+
+  /** The signed-in user's progress for an item (or podcast episode), kept current by live updates. */
+  function progressFor(itemId: string, episodeId?: string | null): MediaProgress | undefined {
+    return user.value?.mediaProgress?.find((p) => p.libraryItemId === itemId && (p.episodeId ?? null) === (episodeId ?? null))
+  }
+
+  /** Apply a progress change pushed by the server (data null means it was removed). */
+  function applyProgress(id: string, data: MediaProgress | null) {
+    if (!user.value) return
+    const list = (user.value.mediaProgress ??= [])
+    const i = list.findIndex((p) => p.id === id)
+    if (!data) {
+      if (i >= 0) list.splice(i, 1)
+    } else if (i >= 0) list.splice(i, 1, data)
+    else list.push(data)
+  }
+
+  /** Replace the user from a server push, keeping the token we hold. */
+  function applyUser(u: User) {
+    if (user.value && u.id === user.value.id) user.value = { ...u, accessToken: user.value.accessToken }
+  }
+
+  function bookmarksFor(itemId: string): Bookmark[] {
+    return (user.value?.bookmarks ?? []).filter((b) => b.libraryItemId === itemId).sort((a, b) => a.time - b.time)
+  }
+
+  function setBookmarks(next: Bookmark[]) {
+    if (user.value) user.value = { ...user.value, bookmarks: next }
   }
 
   function setLibrary(id: string) {
@@ -68,5 +97,24 @@ export const useAuth = defineStore('auth', () => {
     clear()
   }
 
-  return { token, user, serverVersion, libraries, currentLibrary, currentLibraryId, isLoggedIn, setToken, setLibrary, login, restore, logout, clear }
+  return {
+    token,
+    user,
+    serverVersion,
+    libraries,
+    currentLibrary,
+    currentLibraryId,
+    isLoggedIn,
+    setToken,
+    setLibrary,
+    progressFor,
+    applyProgress,
+    applyUser,
+    bookmarksFor,
+    setBookmarks,
+    login,
+    restore,
+    logout,
+    clear
+  }
 })

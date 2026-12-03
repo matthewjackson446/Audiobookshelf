@@ -7,6 +7,10 @@ export const router = createRouter({
     { path: '/signin', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/', name: 'home', component: () => import('./views/HomeView.vue') },
     { path: '/library/:libraryId', name: 'library', component: () => import('./views/LibraryView.vue'), props: true },
+    { path: '/library/:libraryId/series', name: 'series-list', component: () => import('./views/SeriesListView.vue'), props: true },
+    { path: '/library/:libraryId/series/:seriesId', name: 'series', component: () => import('./views/SeriesView.vue'), props: true },
+    { path: '/library/:libraryId/authors', name: 'authors', component: () => import('./views/AuthorsView.vue'), props: true },
+    { path: '/author/:id', name: 'author', component: () => import('./views/AuthorView.vue'), props: true },
     { path: '/item/:id', name: 'item', component: () => import('./views/ItemView.vue'), props: true },
     { path: '/search', name: 'search', component: () => import('./views/SearchView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' }

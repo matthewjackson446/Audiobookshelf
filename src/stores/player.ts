@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type Hls from 'hls.js'
 import { abs } from '@/api/abs'
-import type { PlaybackSession } from '@/api/types'
+import type { LibraryItem, PlaybackSession } from '@/api/types'
 import { useAuth } from './auth'
 
 const RATE_KEY = 'shelf.playbackRate'
@@ -22,6 +22,12 @@ export const usePlayer = defineStore('player', () => {
   const currentTime = ref(0)
   const rate = ref(Number(localStorage.getItem(RATE_KEY)) || 1)
   const error = ref<string | null>(null)
+  /** Full-screen player open (phones always use it; desktop opens it from the bar). */
+  const expanded = ref(false)
+
+  // Sleep timer: either a fixed end time, or the end of the chapter that was playing when it was set.
+  const sleep = ref<{ kind: 'time'; left: number } | { kind: 'chapter'; at: number } | null>(null)
+  const sleepRemaining = ref(0)
 
   const audio = new Audio()
   audio.preload = 'auto'
@@ -136,6 +142,87 @@ export const usePlayer = defineStore('player', () => {
 
   const jump = (seconds: number) => seek(bookTime() + seconds)
 
+  /** Previous chapter, or the start of this one if more than 3 s in. */
+  function prevChapter() {
+    const ch = currentChapter.value
+    if (!ch) return jump(-30)
+    const i = chapters.value.indexOf(ch)
+    if (currentTime.value - ch.start > 3 || i === 0) seek(ch.start)
+    else seek(chapters.value[i - 1].start)
+  }
+
+  function nextChapter() {
+    const ch = currentChapter.value
+    if (!ch) return jump(30)
+    const next = chapters.value[chapters.value.indexOf(ch) + 1]
+    if (next) seek(next.start)
+  }
+
+  function setSleep(minutes: number | 'chapter' | null) {
+    if (minutes === null) sleep.value = null
+    else if (minutes === 'chapter') {
+      const ch = currentChapter.value
+      sleep.value = ch ? { kind: 'chapter', at: ch.end } : null
+    } else sleep.value = { kind: 'time', left: minutes * 60 }
+    checkSleep()
+  }
+
+  function checkSleep() {
+    const s = sleep.value
+    if (!s) return
+    // The timer only runs while playing; a chapter's remaining time is in real seconds at the current speed.
+    const remaining = s.kind === 'time' ? s.left : (s.at - currentTime.value) / rate.value
+    sleepRemaining.value = Math.max(0, remaining)
+    // Fade out over the last 10 seconds, then pause.
+    audio.volume = Math.min(1, Math.max(0, remaining / 10))
+    if (remaining <= 0.5) {
+      sleep.value = null
+      audio.pause()
+      audio.volume = 1
+    }
+  }
+
+  async function addBookmark(title?: string) {
+    const s = session.value
+    if (!s || s.episodeId) return
+    const auth = useAuth()
+    const time = Math.floor(bookTime())
+    if (auth.bookmarksFor(s.libraryItemId).some((b) => b.time === time)) return
+    const name = title || `${currentChapter.value?.title ?? s.displayTitle} · ${new Date().toLocaleDateString()}`
+    const bookmark = await abs.addBookmark(s.libraryItemId, time, name)
+    // The live connection may already have delivered it, so replace rather than append.
+    const others = (auth.user?.bookmarks ?? []).filter((b) => !(b.libraryItemId === bookmark.libraryItemId && b.time === bookmark.time))
+    auth.setBookmarks([...others, bookmark])
+  }
+
+  async function removeBookmark(itemId: string, time: number) {
+    const auth = useAuth()
+    await abs.removeBookmark(itemId, time)
+    auth.setBookmarks((auth.user?.bookmarks ?? []).filter((b) => !(b.libraryItemId === itemId && b.time === time)))
+  }
+
+  /** The most recently listened, unfinished book: offered for one-tap resume when nothing is playing. */
+  const resumeItem = shallowRef<LibraryItem | null>(null)
+  const resumeDismissed = ref(sessionStorage.getItem('shelf.resumeDismissed'))
+  async function loadResume() {
+    const auth = useAuth()
+    const latest = [...(auth.user?.mediaProgress ?? [])]
+      .filter((p) => !p.isFinished && p.progress > 0 && !p.episodeId)
+      .sort((a, b) => b.lastUpdate - a.lastUpdate)[0]
+    if (!latest || latest.libraryItemId === resumeDismissed.value) {
+      resumeItem.value = null
+      return
+    }
+    if (resumeItem.value?.id === latest.libraryItemId) return
+    resumeItem.value = await abs.item(latest.libraryItemId).catch(() => null)
+  }
+  function dismissResume() {
+    if (!resumeItem.value) return
+    resumeDismissed.value = resumeItem.value.id
+    sessionStorage.setItem('shelf.resumeDismissed', resumeItem.value.id)
+    resumeItem.value = null
+  }
+
   function setRate(r: number) {
     rate.value = r
     audio.playbackRate = r
@@ -158,9 +245,12 @@ export const usePlayer = defineStore('player', () => {
     lastTick = Date.now()
     tick = window.setInterval(() => {
       const now = Date.now()
-      listenedSinceSync += ((now - lastTick) / 1000) * (audio.paused ? 0 : 1)
+      const played = audio.paused ? 0 : (now - lastTick) / 1000
+      listenedSinceSync += played
       lastTick = now
       currentTime.value = bookTime()
+      if (sleep.value?.kind === 'time') sleep.value = { kind: 'time', left: sleep.value.left - played }
+      checkSleep()
       if (listenedSinceSync >= (lastSyncTime > 0 ? 10 : 20)) sync()
     }, 1000)
   }
@@ -168,6 +258,9 @@ export const usePlayer = defineStore('player', () => {
   async function stop() {
     const s = session.value
     clearInterval(tick)
+    sleep.value = null
+    audio.volume = 1
+    expanded.value = false
     audio.pause()
     hls?.destroy()
     hls = null
@@ -245,5 +338,32 @@ export const usePlayer = defineStore('player', () => {
     ms.setActionHandler('seekto', (d) => d.seekTime != null && seek(d.seekTime))
   }
 
-  return { session, playing, loading, currentTime, duration, rate, error, chapters, currentChapter, play, toggle, seek, jump, setRate, stop }
+  return {
+    session,
+    playing,
+    loading,
+    currentTime,
+    duration,
+    rate,
+    error,
+    expanded,
+    chapters,
+    currentChapter,
+    sleep,
+    sleepRemaining,
+    resumeItem,
+    play,
+    toggle,
+    seek,
+    jump,
+    prevChapter,
+    nextChapter,
+    setRate,
+    setSleep,
+    addBookmark,
+    removeBookmark,
+    loadResume,
+    dismissResume,
+    stop
+  }
 })
