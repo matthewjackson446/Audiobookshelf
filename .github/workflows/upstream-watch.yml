@@ -22,7 +22,9 @@ jobs:
           set -euo pipefail
           gh label create upstream --repo "$REPO" --color 5319e7 --description "Upstream Audiobookshelf release" 2>/dev/null || true
           for upstream in advplyr/audiobookshelf advplyr/audiobookshelf-app; do
-            release=$(gh release view --repo "$upstream" --json tagName,name,url,body,publishedAt)
+            # Newest release including pre-releases: the mobile app only publishes betas, so it has no "latest".
+            newest=$(gh release list --repo "$upstream" --limit 1 --exclude-drafts --json tagName --jq '.[0].tagName')
+            release=$(gh release view "$newest" --repo "$upstream" --json tagName,name,url,body,publishedAt)
             tag=$(jq -r .tagName <<<"$release")
             title="Upstream: $upstream $tag"
             if gh issue list --repo "$REPO" --state all --label upstream --search "\"$title\" in:title" --json title --jq '.[].title' | grep -Fxq "$title"; then
