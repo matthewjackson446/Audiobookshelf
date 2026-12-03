@@ -6,3 +6,4 @@ dist
 e2e/.abs.json
 test-results
 playwright-report
+deploy/unraid/deploy.env

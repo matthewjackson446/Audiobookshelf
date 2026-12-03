@@ -1,0 +1,195 @@
+# Publishes a release when a version tag is pushed (git tag v1.2.3 && git push origin v1.2.3):
+# - the Windows installer and the Android APK, both able to update themselves from this repository's releases,
+# - latest.json, the update feed both apps read,
+# - a Docker image of the web app at ghcr.io/<owner>/shelf.
+#
+# Signing (see README "Releases"): without the secrets, the apps still build but don't update themselves, and the
+# APK is signed with a throwaway debug key.
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (secrets) + TAURI_UPDATER_PUBKEY (variable)
+#   ANDROID_KEYSTORE (base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD  (secrets)
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+env:
+  FEED: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.c.outputs.version }}
+      tauri: ${{ steps.c.outputs.tauri }}
+    steps:
+      - id: c
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Tauri config for the release builds: the version from the tag and, when signing is set up, the update feed.
+          if [ -n "$PUBKEY" ] && [ "$HAS_KEY" = true ]; then
+            tauri=$(jq -nc --arg v "$version" --arg k "$PUBKEY" --arg f "$FEED" \
+              '{version: $v, bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $k, endpoints: [$f]}}}')
+          else
+            echo "::warning::Updater signing isn't set up, so these builds won't update themselves."
+            tauri=$(jq -nc --arg v "$version" '{version: $v}')
+          fi
+          echo "tauri=$tauri" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: config
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/src-tauri
+      - run: npm ci
+      - name: Build the installer
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_CONFIG: ${{ needs.config.outputs.tauri }}
+        run: npx tauri build --config "$TAURI_CONFIG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            native/src-tauri/target/release/bundle/nsis/*-setup.exe
+            native/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+
+  android:
+    needs: config
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install the NDK
+        run: |
+          sdkmanager "ndk;29.0.14206865"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/src-tauri
+      - run: npm ci
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::No Android signing key: the APK is signed with a throwaway key, so it can't update an installed release."
+            exit 0
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
+      - name: Build the APK
+        env:
+          TAURI_CONFIG: ${{ needs.config.outputs.tauri }}
+        run: |
+          npx tauri android build --apk --config "$TAURI_CONFIG"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$RUNNER_TEMP/Shelf_${{ needs.config.outputs.version }}_android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: ${{ runner.temp }}/Shelf_*_android.apk
+
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/shelf
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    needs: [config, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release and its update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.config.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd out
+          ls -la
+          base="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}"
+          exe=$(ls *-setup.exe)
+          apk=$(ls *_android.apk)
+          sig=""
+          [ -f "$exe.sig" ] && sig=$(cat "$exe.sig")
+          # Tauri's updater format (it needs a signature on every entry under platforms), plus the Android app's
+          # own top-level entry, which Tauri's updater ignores.
+          jq -n --arg v "$VERSION" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg exe "$base/$exe" --arg sig "$sig" --arg apk "$base/$apk" \
+            --arg notes "See the release notes on GitHub." \
+            '{version: $v, notes: $notes, pub_date: $d, android: {url: $apk},
+              platforms: (if $sig == "" then {} else {"windows-x86_64": {signature: $sig, url: $exe}} end)}' \
+            > latest.json
+          cat latest.json
+          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "Shelf $VERSION" --generate-notes \
+            *-setup.exe *_android.apk latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )

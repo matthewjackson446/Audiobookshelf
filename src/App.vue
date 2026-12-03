@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { online } from './lib/network'
-import { installDesktopHooks, mini } from './lib/desktop'
+import { installNativeHooks, mini } from './lib/native'
 import { useAuth } from './stores/auth'
 import { useDownloads } from './stores/downloads'
 import { usePendingProgress } from './stores/pendingProgress'
@@ -12,13 +12,14 @@ import FullPlayer from './components/FullPlayer.vue'
 import MiniPlayer from './components/MiniPlayer.vue'
 import Icon from './components/Icon.vue'
 import PlayerBar from './components/PlayerBar.vue'
+import UpdateBanner from './components/UpdateBanner.vue'
 
 const auth = useAuth()
 const player = usePlayer()
 useLive()
 useDownloads()
 usePendingProgress() // uploads offline progress when the connection returns
-installDesktopHooks() // Windows app only
+installNativeHooks() // Windows and Android apps only
 const route = useRoute()
 const router = useRouter()
 const query = ref('')
@@ -108,6 +109,7 @@ async function logout() {
         </div>
       </aside>
       <main class="min-w-0 flex-1 overflow-y-auto">
+        <UpdateBanner />
         <div v-if="!online || auth.offline" role="status" class="sticky top-0 z-20 flex items-center gap-2 bg-ink-800/95 px-5 py-2 text-sm text-ink-100 backdrop-blur">
           <Icon name="offline" class="h-4 w-4 shrink-0 text-accent" />
           <span>{{ online ? "Can't reach your server." : "You're offline." }} Your downloads still play, and progress syncs when you reconnect.</span>

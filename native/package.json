@@ -1,0 +1,16 @@
+{
+  "name": "shelf-native",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Windows and Android apps for Shelf: a Tauri shell around your own Shelf server",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../public/icon.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { abs } from '@/api/abs'
-import { dragWindow, hideWindow, setMini } from '@/lib/desktop'
+import { dragWindow, hideWindow, setMini } from '@/lib/native'
 import { usePlayer } from '@/stores/player'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
