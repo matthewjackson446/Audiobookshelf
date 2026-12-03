@@ -8,6 +8,7 @@ const PATHS = {
   prev: { d: 'M6 5v14M19 5 9 12l10 7z', fill: false },
   next: { d: 'M18 5v14M5 5l10 7-10 7z', fill: false },
   close: { d: 'M6 6l12 12M18 6 6 18', fill: false },
+  expand: { d: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', fill: false },
   down: { d: 'm6 9 6 6 6-6', fill: false },
   up: { d: 'm6 15 6-6 6 6', fill: false },
   home: { d: 'M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10', fill: false },

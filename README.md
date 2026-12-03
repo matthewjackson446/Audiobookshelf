@@ -116,8 +116,10 @@ can't do.
 - **Tray icon:** play/pause, skip back/forward, the mini player, launch at login, change server, and quit. Left-click
   shows or hides the window.
 - **Closing the window hides it to the tray** and playback carries on. Use Quit in the tray menu to exit.
-- **Mini player:** a small always-on-top window with the cover, scrubber and controls. The ^ button returns to the
-  full window.
+- **Mini player:** a small borderless always-on-top player in the bottom-right corner, with the cover, scrubber,
+  controls and volume. Drag it anywhere; it comes back to the same spot. The expand button returns to the full window
+  (at its old size and place), and × hides it to the tray while playback carries on. It stays a mini player when the
+  page reloads, e.g. after a deploy.
 - **Launch at login:** starts hidden in the tray.
 - Media keys and the Windows media overlay work as they do in Edge (WebView2 reports playback to Windows).
 
