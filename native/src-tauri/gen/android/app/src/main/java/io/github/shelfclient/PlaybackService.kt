@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.KeyEvent
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -20,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import java.net.URL
 import kotlin.concurrent.thread
@@ -33,6 +35,8 @@ class PlaybackService : Service() {
   companion object {
     private const val CHANNEL = "playback"
     private const val NOTIFICATION = 1
+    private const val BACK = "skip_back"
+    private const val FORWARD = "skip_forward"
     private var state: MediaArgs? = null
     private var instance: PlaybackService? = null
 
@@ -74,6 +78,20 @@ class PlaybackService : Service() {
         override fun onRewind() = ShelfPlugin.page("skip(-1)")
         override fun onSeekTo(pos: Long) = ShelfPlugin.page("seek(${pos / 1000.0})")
         override fun onStop() = ShelfPlugin.page("pause()")
+        override fun onCustomAction(action: String, extras: android.os.Bundle?) {
+          if (action == BACK) ShelfPlugin.page("skip(-1)") else if (action == FORWARD) ShelfPlugin.page("skip(1)")
+        }
+
+        // Headphone and car "next"/"previous" buttons skip forward/back. They aren't among the session's actions
+        // (see refresh), so the default handling would ignore them.
+        override fun onMediaButtonEvent(mediaButtonEvent: Intent): Boolean {
+          val key = IntentCompat.getParcelableExtra(mediaButtonEvent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+          if (key?.action == KeyEvent.ACTION_DOWN) when (key.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> return true.also { ShelfPlugin.page("skip(1)") }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> return true.also { ShelfPlugin.page("skip(-1)") }
+          }
+          return super.onMediaButtonEvent(mediaButtonEvent)
+        }
       })
       setSessionActivity(openApp())
       isActive = true
@@ -117,11 +135,14 @@ class PlaybackService : Service() {
     )
     session.setPlaybackState(
       PlaybackStateCompat.Builder()
+        // Skip back/forward are custom actions rather than previous/next track, so the lock screen and the
+        // notification's media player show them with replay/forward arrows, as audiobook players do.
         .setActions(
           PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
-            PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
             PlaybackStateCompat.ACTION_FAST_FORWARD or PlaybackStateCompat.ACTION_REWIND or PlaybackStateCompat.ACTION_SEEK_TO
         )
+        .addCustomAction(BACK, "Skip back", R.drawable.ic_skip_back)
+        .addCustomAction(FORWARD, "Skip forward", R.drawable.ic_skip_forward)
         .setState(
           if (s.playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
           (s.position * 1000).toLong(),
