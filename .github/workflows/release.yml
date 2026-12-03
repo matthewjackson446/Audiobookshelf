@@ -161,6 +161,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Where the web app's "Get the app" links point.
+          build-args: SHELF_RELEASES_REPO=${{ github.repository }}
 
   release:
     needs: [config, windows, android]
@@ -194,5 +196,9 @@ jobs:
               platforms: (if $sig == "" then {} else {"windows-x86_64": {signature: $sig, url: $exe}} end)}' \
             > latest.json
           cat latest.json
+          # The same files under names that don't change between releases, for the web app's download links
+          # (…/releases/latest/download/Shelf-android.apk).
+          cp "$apk" Shelf-android.apk
+          cp "$exe" Shelf-windows-installer.exe
           gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "Shelf $VERSION" --generate-notes \
-            *-setup.exe *_android.apk latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )
+            "$exe" "$apk" Shelf-android.apk Shelf-windows-installer.exe latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )

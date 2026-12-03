@@ -4,7 +4,10 @@ name: shelf
 
 services:
   shelf:
-    build: ${SHELF_SRC:?run deploy.sh}
+    build:
+      context: ${SHELF_SRC:?run deploy.sh}
+      args:
+        SHELF_RELEASES_REPO: ${SHELF_RELEASES_REPO:-}
     image: shelf:${SHELF_VERSION:-local}
     container_name: shelf
     restart: unless-stopped
