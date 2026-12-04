@@ -13,8 +13,9 @@ The plan below is shaped to keep that cost down.
 | Question | Decision |
 |---|---|
 | Compatibility | **Drop-in.** Same REST routes, request/response JSON, socket.io events and HLS paths as upstream v2.38.0. Improvements are additions (new fields, new routes under `/api/x/…`), never changes to existing shapes. |
-| Existing data | **One-way import** from upstream's `absdatabase.sqlite` (and its `metadata/` folder) into our own schema. Run both servers side by side on the same media until we trust it. |
-| Stack | **Node 22 + TypeScript.** Fastify, socket.io 4, SQLite through `better-sqlite3` + Drizzle (Postgres later), ffmpeg/ffprobe for media, Vitest for tests. |
+| Existing data | **One-way import** from upstream's `absdatabase.sqlite`. Run both servers side by side on the same media until we trust it. |
+| Schema | **Upstream's v2.38.0 schema is our starting point**, copied exactly (tables, indexes, triggers). Import is then a row copy, and upstream's queries port directly. Our improvements add tables and columns in later migrations; they never change upstream's. *(Decided in milestone 1, replacing "our own schema".)* |
+| Stack | **Node 22 + TypeScript.** Fastify, socket.io 4, SQLite through `better-sqlite3` with plain SQL (Postgres later), ffmpeg/ffprobe for media, Vitest for tests. |
 | Improvements first | Scanner, metadata, admin UI in Shelf, ops and reliability. |
 | Licence | GPL-3.0-or-later, as the rest of this repo. Upstream is GPL-3.0 too, so porting its logic is allowed; ported files say so in a header. |
 | Where | `server/` in this repo, its own `package.json`, its own Docker image. Shares API types with the Shelf client. |
@@ -60,12 +61,12 @@ The plan below is shaped to keep that cost down.
 Each milestone ends with its routes ticked in the checklist, contract tests passing, and something you can run.
 
 0. **Skeleton.** Fastify app, config (env + CLI, same `CONFIG_PATH`/`METADATA_PATH`/`PORT` as upstream), JSON
-   logging, SQLite with migrations, `/status`, `/ping`, `/healthcheck`, Dockerfile, CI job. *(started)*
-1. **Import and sign in.** Our schema for all 25 tables. Importer from `absdatabase.sqlite`: users (bcrypt
-   hashes as they are), token secret (so existing app logins keep working), libraries, items, books, podcasts,
-   episodes, authors, series, progress, sessions, bookmarks, collections, playlists, settings. `/login`,
-   `/logout`, `/auth/refresh`, JWT access/refresh tokens and API keys, `/api/authorize`, `/api/me`, user
-   permissions. socket.io `auth`.
+   logging, SQLite with migrations, `/status`, `/ping`, `/healthcheck`, Dockerfile, CI job. *(done)*
+1. **Import and sign in.** Upstream's schema for all 25 tables. `shelf-server import` copies an
+   `absdatabase.sqlite` (users with their bcrypt hashes, the token secret so existing app sign-ins keep working,
+   and every other table). `/init`, `/login`, `/logout`, `/auth/refresh` with refresh-token rotation and its grace
+   period, access tokens, legacy tokens and API keys, `/api/authorize`, `/api/me`, `/api/api-keys`, login rate
+   limiting, socket.io `auth`/`init`. Contract tests against a live official server. *(done; OpenID moves to 8)*
 2. **Browse (read-only).** Libraries, items, the personalised shelves, filters/sorts/pagination (the hard part:
    upstream's `libraryItemsBookFilters` and friends), series, authors, narrators, genres, tags, search,
    collections and playlists (read), covers (with resizing and cache). Shelf runs fully against it for browsing.

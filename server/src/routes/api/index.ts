@@ -1,0 +1,24 @@
+import type { FastifyInstance } from 'fastify'
+import type { Ctx } from '../../context.js'
+import { bearerToken, sendStatus } from '../../http.js'
+import { apiKeyRoutes } from './apiKeys.js'
+import { meRoutes } from './me.js'
+
+/** GET requests for covers and author images need no token, as upstream (they are used in <img> tags). */
+const PUBLIC_GET = [/^\/api\/items\/[^/]+\/cover$/, /^\/api\/authors\/[^/]+\/image$/]
+
+/** Everything under /api: authenticates the request, then the route modules. */
+export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
+  app.decorateRequest('user', null as never)
+
+  app.addHook('onRequest', async (req, reply) => {
+    const path = req.url.split('?')[0]!.slice(ctx.config.routerBasePath.length)
+    if (req.method === 'GET' && PUBLIC_GET.some((re) => re.test(path))) return
+    const result = ctx.tokens.authenticate(bearerToken(req))
+    if ('error' in result) return sendStatus(reply, 401)
+    req.user = result.user
+  })
+
+  await app.register(meRoutes, ctx)
+  await app.register(apiKeyRoutes, ctx)
+}

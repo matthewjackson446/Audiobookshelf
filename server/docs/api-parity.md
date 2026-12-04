@@ -1,18 +1,19 @@
 # API parity checklist
 
 Every route the official server (v2.38.0) registers, generated from its routers. Tick a route when Shelf Server
-serves it with the same request and response shape, and a contract test covers it.
+serves it with the same request and response shape, and a test covers it. Routes marked (contract) are also
+compared against a live official server by `npm run test:contract`.
 
 ## Outside /api
-- [ ] `POST /login`
-- [ ] `POST /logout`
-- [ ] `POST /auth/refresh`
+- [x] `POST /login` (contract)
+- [x] `POST /logout`
+- [x] `POST /auth/refresh`
 - [ ] `GET /auth/openid`
 - [ ] `GET /auth/openid/callback`
 - [ ] `GET /auth/openid/mobile-redirect`
 - [ ] `GET /auth/openid/config`
-- [ ] `POST /init`
-- [x] `GET /status`
+- [x] `POST /init`
+- [x] `GET /status` (contract)
 - [x] `GET /ping`
 - [x] `GET /healthcheck`
 - [ ] `GET /hls/:stream/:file`
@@ -25,20 +26,21 @@ serves it with the same request and response shape, and a contract test covers i
 - [ ] `GET /public/share/:slug/download`
 - [ ] `PATCH /public/share/:slug/progress`
 - [ ] `GET /public/session/:id/track/:index`
-- [ ] socket.io: `auth`, `ping`, `cancel_scan`, `search_covers`, `cancel_cover_search`, `set_log_listener`, `remove_log_listener`, `message_all_users` in; every server event out
+- [x] socket.io in: `auth`, `ping`, `message_all_users` (plus `init`, `auth_failed`, `pong`, `user_online`, `user_offline` out)
+- [ ] socket.io in: `cancel_scan`, `search_covers`, `cancel_cover_search`, `set_log_listener`, `remove_log_listener`; every other server event out
 
 ## /api/api-keys
-- [ ] `GET /api/api-keys`
-- [ ] `POST /api/api-keys`
-- [ ] `PATCH /api/api-keys/:id`
-- [ ] `DELETE /api/api-keys/:id`
+- [x] `GET /api/api-keys`
+- [x] `POST /api/api-keys`
+- [x] `PATCH /api/api-keys/:id`
+- [x] `DELETE /api/api-keys/:id`
 
 ## /api/auth-settings
 - [ ] `GET /api/auth-settings`
 - [ ] `PATCH /api/auth-settings`
 
 ## /api/authorize
-- [ ] `POST /api/authorize`
+- [x] `POST /api/authorize` (contract)
 
 ## /api/authors
 - [ ] `GET /api/authors/:id`
@@ -163,7 +165,7 @@ serves it with the same request and response shape, and a contract test covers i
 - [ ] `GET /api/logger-data`
 
 ## /api/me
-- [ ] `GET /api/me`
+- [x] `GET /api/me`
 - [ ] `GET /api/me/sessions`
 - [ ] `DELETE /api/me/sessions/:id`
 - [ ] `GET /api/me/progress`

@@ -10,7 +10,21 @@ cd server
 npm install
 npm run dev     # http://localhost:3333, data in server/.dev
 npm test
+npm run test:contract   # compares responses with the official server from ../e2e/start-abs.sh
 ```
+
+## Moving from the official server
+
+Stop the official server (or copy its database), then import it:
+
+```sh
+node dist/index.js import /path/to/config/absdatabase.sqlite -c /path/to/shelf/config
+```
+
+Users, passwords, progress, bookmarks, collections, playlists, sessions and settings all come across, and so does
+the token secret: apps that were signed in to the official server stay signed in. Point `METADATA_PATH` at the
+official server's metadata folder so covers and author images are found. The import refuses to overwrite a
+database that already has users unless you add `--force`.
 
 Configuration uses the official server's variables and flags: `PORT`, `HOST`, `CONFIG_PATH` (`-c`),
 `METADATA_PATH` (`-m`), `ROUTER_BASE_PATH`, `FFMPEG_PATH`, `FFPROBE_PATH`, plus `LOG_LEVEL`. Its database is

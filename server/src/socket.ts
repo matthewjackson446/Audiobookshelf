@@ -1,0 +1,101 @@
+import type { Server as HttpServer } from 'node:http'
+import type { FastifyBaseLogger } from 'fastify'
+import { Server, type Socket } from 'socket.io'
+import type { TokenManager } from './auth/tokens.js'
+import type { Db } from './db/index.js'
+import { isAdminOrUp, userToJSONForPublic, users, type User } from './models/user.js'
+
+interface Client {
+  id: string
+  socket: Socket
+  connectedAt: number
+  user?: User
+}
+
+/**
+ * socket.io, as the official server runs it: clients connect, send `auth` with a token, and get `init`.
+ * Events go to all signed-in clients, one user's clients, or admins. Ported from server/SocketAuthority.js (GPL-3.0).
+ */
+export class SocketHub {
+  private readonly clients = new Map<string, Client>()
+  private servers: Server[] = []
+
+  constructor(
+    private readonly db: Db,
+    private readonly tokens: TokenManager,
+    private readonly log: FastifyBaseLogger
+  ) {}
+
+  attach(http: HttpServer, routerBasePath: string): void {
+    const options = { cors: { origin: '*', methods: ['GET', 'POST'] } }
+    this.servers.push(new Server(http, options))
+    // A second server under the base path; the root one stays for older clients, as upstream.
+    if (routerBasePath) this.servers.push(new Server(http, { ...options, path: `${routerBasePath}/socket.io` }))
+    for (const io of this.servers) io.on('connection', (socket) => this.onConnection(socket))
+  }
+
+  async close(): Promise<void> {
+    await Promise.all(this.servers.map((io) => new Promise<void>((resolve) => io.close(() => resolve()))))
+    this.servers = []
+  }
+
+  private onConnection(socket: Socket) {
+    const client: Client = { id: socket.id, socket, connectedAt: Date.now() }
+    this.clients.set(socket.id, client)
+
+    socket.on('auth', (token: unknown) => this.authenticate(client, token))
+    socket.on('ping', () => socket.emit('pong'))
+    socket.on('message_all_users', (payload: { message?: string } | undefined) => {
+      if (client.user && isAdminOrUp(client.user)) this.emitter('admin_message', payload?.message || '')
+    })
+    socket.on('disconnect', (reason) => {
+      this.clients.delete(socket.id)
+      if (client.user) {
+        this.adminEmitter('user_offline', userToJSONForPublic(client.user))
+        this.log.info(`Socket ${socket.id} of "${client.user.username}" disconnected after ${Date.now() - client.connectedAt}ms (${reason})`)
+      }
+    })
+  }
+
+  private authenticate(client: Client, token: unknown) {
+    const result = this.tokens.authenticate(typeof token === 'string' ? token : undefined)
+    if ('error' in result) {
+      this.log.warn(`Socket auth failed: ${result.error}`)
+      client.socket.emit('auth_failed', { message: result.error })
+      return
+    }
+    if (!this.clients.has(client.id)) return
+    client.user = result.user
+    this.adminEmitter('user_online', userToJSONForPublic(result.user))
+    users.touchLastSeen(this.db, result.user)
+
+    const init: Record<string, unknown> = { userId: result.user.id, username: result.user.username }
+    if (isAdminOrUp(result.user)) init.usersOnline = this.usersOnline()
+    client.socket.emit('init', init)
+  }
+
+  usersOnline() {
+    const online = new Map<string, ReturnType<typeof userToJSONForPublic> & { connections: number }>()
+    for (const c of this.clients.values()) {
+      if (!c.user) continue
+      const entry = online.get(c.user.id)
+      if (entry) entry.connections++
+      else online.set(c.user.id, { ...userToJSONForPublic(c.user), connections: 1 })
+    }
+    return [...online.values()]
+  }
+
+  /** To every signed-in client, optionally only those whose user passes `filter`. */
+  emitter(event: string, data?: unknown, filter?: (user: User) => boolean): void {
+    for (const c of this.clients.values()) if (c.user && (!filter || filter(c.user))) c.socket.emit(event, data)
+  }
+
+  /** To every client of one user. */
+  clientEmitter(userId: string, event: string, data?: unknown): void {
+    this.emitter(event, data, (u) => u.id === userId)
+  }
+
+  adminEmitter(event: string, data?: unknown): void {
+    this.emitter(event, data, isAdminOrUp)
+  }
+}

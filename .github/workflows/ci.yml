@@ -56,6 +56,9 @@ jobs:
       - run: npm ci
       - name: Start a test Audiobookshelf server
         run: bash e2e/start-abs.sh
+      - name: Shelf Server contract tests (compare responses with the official server)
+        working-directory: server
+        run: npm ci && npm run test:contract
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - name: Keep the report when tests fail
