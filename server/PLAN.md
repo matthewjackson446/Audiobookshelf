@@ -1,0 +1,104 @@
+# Shelf Server: plan
+
+A replacement for the official Audiobookshelf server, written from scratch in TypeScript, that speaks the same
+API. Shelf, the official Android/iOS apps and third-party clients point at it without changes. It then improves
+on the scanner, metadata, admin and operations.
+
+This reverses the "leave the official server alone" decision in [../PROPOSAL.md](../PROPOSAL.md) (Option D). The
+cost named there still applies: upstream fixes no longer arrive by themselves, and we own the library database.
+The plan below is shaped to keep that cost down.
+
+## Decisions (2026-12-04)
+
+| Question | Decision |
+|---|---|
+| Compatibility | **Drop-in.** Same REST routes, request/response JSON, socket.io events and HLS paths as upstream v2.38.0. Improvements are additions (new fields, new routes under `/api/x/…`), never changes to existing shapes. |
+| Existing data | **One-way import** from upstream's `absdatabase.sqlite` (and its `metadata/` folder) into our own schema. Run both servers side by side on the same media until we trust it. |
+| Stack | **Node 22 + TypeScript.** Fastify, socket.io 4, SQLite through `better-sqlite3` + Drizzle (Postgres later), ffmpeg/ffprobe for media, Vitest for tests. |
+| Improvements first | Scanner, metadata, admin UI in Shelf, ops and reliability. |
+| Licence | GPL-3.0-or-later, as the rest of this repo. Upstream is GPL-3.0 too, so porting its logic is allowed; ported files say so in a header. |
+| Where | `server/` in this repo, its own `package.json`, its own Docker image. Shares API types with the Shelf client. |
+
+## What upstream is (v2.38.0, read 2026-12-04)
+- About 53,000 lines of server JavaScript (plus 40,000 lines of vendored libraries), Express + Sequelize + SQLite.
+- **210 HTTP routes:** 202 under `/api` (libraries 28, items 26, me 23, podcasts 13, playlists 10, users 9,
+  collections 9, …), plus login/OIDC, `/hls`, `/feed` (RSS), `/public/share`, `/status`, `/ping`, `/healthcheck`.
+  The full list is the checklist in [docs/api-parity.md](docs/api-parity.md).
+- **25 tables:** users, sessions, apiKeys, libraries, libraryFolders, libraryItems, books, podcasts,
+  podcastEpisodes, authors, series, bookAuthors, bookSeries, mediaProgresses, playbackSessions, devices,
+  collections, collectionBooks, playlists, playlistMediaItems, feeds, feedEpisodes, mediaItemShares,
+  customMetadataProviders, settings.
+- **Subsystems:** scanner (audio, OPF, NFO, `metadata.json`, folder structure), file watcher, 9 metadata
+  providers, cover manager, playback sessions with direct play and HLS transcoding, podcast feeds, downloads and
+  auto-download cron, RSS feeds out, backups, notifications (Apprise), email (send to e-reader), shares, OIDC,
+  API keys, ab-merge (m4b), metadata embedding, tasks, logs, stats.
+
+## How we keep compatibility honest
+1. **Contract tests against the real thing.** The e2e Docker setup already runs a disposable upstream server
+   (`e2e/start-abs.sh`). A recorder replays the same requests against upstream and against Shelf Server and diffs
+   the JSON (ignoring ids and timestamps). A route is only ticked in the parity checklist when its contract test
+   passes.
+2. **Shelf's own e2e suite** runs against both servers in CI.
+3. **Official Android app smoke test** on the emulator (see the Android build notes): sign in, browse, play, sync.
+4. **Upstream watch.** The existing `upstream-watch.yml` workflow flags each upstream release. For the server we
+   add: diff upstream's routers and models between tags and list route/field changes in the issue.
+
+## Improvements (additions, not changes)
+- **Scanner:** incremental scans driven by the watcher with a persistent file index (path, size, mtime, inode),
+  so a rescan touches only what changed. Parallel ffprobe with a worker pool. Duplicate and mis-grouped book
+  detection with a review queue in the admin UI. A dry-run "what would change" report.
+- **Metadata:** provider chain with confidence scores (Audible/Audnexus, Hardcover, OpenLibrary, Google Books,
+  iTunes for podcasts), chapter lookup by ASIN, best-cover picking by resolution, series order fixes, a match
+  review queue instead of silent overwrites, and per-field locks.
+- **Admin UI in Shelf:** users and permissions, libraries and folders, scans and their logs, server settings,
+  backups, notifications, API keys, the duplicate and match review queues. The old Nuxt UI is no longer needed.
+- **Ops:** structured JSON logs, `/metrics` (Prometheus), real readiness/liveness checks, scheduled backups with
+  retention and a tested restore, lower memory (no whole-library in-memory caches), graceful shutdown that saves
+  open sessions, Postgres as an option once SQLite is solid.
+
+## Milestones
+Each milestone ends with its routes ticked in the checklist, contract tests passing, and something you can run.
+
+0. **Skeleton.** Fastify app, config (env + CLI, same `CONFIG_PATH`/`METADATA_PATH`/`PORT` as upstream), JSON
+   logging, SQLite with migrations, `/status`, `/ping`, `/healthcheck`, Dockerfile, CI job. *(started)*
+1. **Import and sign in.** Our schema for all 25 tables. Importer from `absdatabase.sqlite`: users (bcrypt
+   hashes as they are), token secret (so existing app logins keep working), libraries, items, books, podcasts,
+   episodes, authors, series, progress, sessions, bookmarks, collections, playlists, settings. `/login`,
+   `/logout`, `/auth/refresh`, JWT access/refresh tokens and API keys, `/api/authorize`, `/api/me`, user
+   permissions. socket.io `auth`.
+2. **Browse (read-only).** Libraries, items, the personalised shelves, filters/sorts/pagination (the hard part:
+   upstream's `libraryItemsBookFilters` and friends), series, authors, narrators, genres, tags, search,
+   collections and playlists (read), covers (with resizing and cache). Shelf runs fully against it for browsing.
+3. **Playback and progress.** `/api/items/:id/play`, sessions, direct play with range requests, HLS transcoding
+   via ffmpeg, progress and bookmarks, session sync (including offline sessions from the apps), listening stats,
+   live socket events. The official Android app works end to end.
+4. **Writes.** Collections, playlists, item metadata edits, covers upload, mark finished, delete items, user
+   admin, library admin, server settings, uploads.
+5. **Scanner.** Folder scan for books and podcasts (audio tags, OPF, NFO, `metadata.json`, folder names), the
+   watcher, and the incremental index. From here Shelf Server can run without a prior upstream database.
+6. **Podcasts.** Feed parsing, episode downloads, auto-download cron, iTunes search, OPML.
+7. **Metadata providers and matching** with the review queue.
+8. **The rest of parity:** RSS feeds out, shares, backups, notifications, email to e-reader, OIDC, ab-merge,
+   metadata embedding, tools, logs, cache, custom metadata providers.
+9. **Admin UI in Shelf** (can start alongside 4 and grow with each milestone).
+10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
+
+Rough size: milestones 0–3 are what makes it usable day to day; 4–8 are most of the remaining code.
+
+## Layout
+```
+server/
+  src/
+    index.ts          entry: config, db, http, socket
+    config.ts         env + CLI
+    app.ts            Fastify instance and route registration
+    db/               Drizzle schema, migrations, importer from upstream
+    routes/           one file per upstream controller (auth, libraries, items, me, …)
+    socket/           socket.io auth and events
+    scanner/          scan, probe, watcher, file index
+    media/            playback sessions, HLS, ffmpeg
+    providers/        metadata providers
+    shared/           API types shared with the client
+  test/               unit tests and contract tests
+  docs/api-parity.md  route checklist
+```
