@@ -8,6 +8,9 @@ import type { Config } from './config.js'
 import { createSettingsReader, type Ctx } from './context.js'
 import type { Db } from './db/index.js'
 import { PlaybackManager } from './playback/manager.js'
+import { Scanner, configureScanRuntime } from './scanner/libraryScanner.js'
+import { TaskManager } from './scanner/tasks.js'
+import { FolderWatcher, LibraryScanCrons } from './scanner/watcher.js'
 import { apiRoutes } from './routes/api/index.js'
 import { hlsRoutes, publicRoutes } from './routes/playback.js'
 import { authRoutes } from './routes/auth.js'
@@ -66,7 +69,19 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   const settings = createSettingsReader(db, config)
   const playback = new PlaybackManager(db, config, sockets, app.log, () => ({ sortingPrefixes: settings().sortingPrefixes }))
   sockets.publicUser = (u) => playback.userForPublic(u)
-  const ctx: Ctx = { db, config, tokens, sockets, playback, settings }
+  const tasks = new TaskManager(sockets)
+  const ctx = { db, config, tokens, sockets, playback, settings, log: app.log, tasks } as Ctx
+  ctx.scanner = new Scanner(ctx)
+  ctx.watcher = new FolderWatcher(ctx)
+  ctx.libraryCrons = new LibraryScanCrons(ctx)
+  ctx.scanner.shouldIgnoreFilePath = (p) => ctx.watcher.checkShouldIgnoreFilePath(p)
+  sockets.cancelScan = (id) => ctx.scanner.setCancelLibraryScan(id)
+  configureScanRuntime(ctx)
+  ctx.libraryCrons.init()
+  if (settings().scannerDisableWatcher) {
+    app.log.info('[Server] Watcher is disabled')
+    ctx.watcher.disabled = true
+  } else ctx.watcher.init()
   await playback.removeOrphanStreams().catch((err) => app.log.error({ err }, 'Failed to clean up old streams'))
   // Upstream closes stale open sessions nightly; hourly costs nothing and frees transcodes sooner.
   const staleTimer = setInterval(() => void playback.closeStaleOpenSessions(), 60 * 60 * 1000)
@@ -87,6 +102,8 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   sockets.attach(app.server, config.routerBasePath)
   app.addHook('onClose', async () => {
     clearInterval(staleTimer)
+    ctx.watcher.close()
+    ctx.libraryCrons.close()
     await playback.shutdown()
     await sockets.close()
   })

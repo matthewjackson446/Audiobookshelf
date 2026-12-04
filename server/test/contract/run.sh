@@ -21,3 +21,7 @@ ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PLAYBACK=1 npx vitest run test/contrac
 # Writes create, change and remove their own data on the official server, on another fresh copy.
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_WRITES=1 npx vitest run test/contract/writes.contract.test.ts
+# The scanner: both servers scan copies of a corpus built in the official server's container (whose ffprobe and
+# ffmpeg ours borrows), on another fresh copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_SCAN=1 npx vitest run test/contract/scan.contract.test.ts

@@ -94,7 +94,7 @@ export async function uploadRoutes(app: FastifyInstance, ctx: Ctx) {
         const notWritable = notWritableUploadError(err)
         return respond(reply, notWritable ?? err)
       }
-      // The scanner picks new folders up from milestone 5.
+      // The watcher picks the new folder up and scans it, as upstream.
       return sendStatus(reply, 200)
     } finally {
       for (const f of files) fs.rmSync(f.path, { force: true })

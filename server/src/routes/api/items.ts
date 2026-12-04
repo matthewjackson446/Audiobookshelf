@@ -37,6 +37,7 @@ import {
   type LoadedItem
 } from '../../models/media.js'
 import { canDelete, canDownload, canUpdate, canUpload, isAdminOrUp } from '../../models/user.js'
+import { ScanResult, audioFileScanner } from '../../scanner/abs.js'
 import { serialiseOpts } from './libraryContext.js'
 import { validateCron } from './misc.js'
 
@@ -437,6 +438,48 @@ export async function itemRoutes(app: FastifyInstance, ctx: Ctx) {
     checkRemoveEmptySeries(ctx, removedSeries)
     checkRemoveAuthorsWithNoBooks(ctx, removedAuthors)
     return { success: true, updates }
+  })
+
+  // Scanning (milestone 5). Single-file items can't be rescanned, as upstream.
+  app.post('/items/batch/scan', async (req, reply) => {
+    if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
+    const ids = (req.body as Body | undefined)?.libraryItemIds
+    if (!Array.isArray(ids) || !ids.length) return sendStatus(reply, 400)
+    const rows = db
+      .prepare(`SELECT id, isFile FROM libraryItems WHERE id IN (${ids.map(() => '?').join(', ')})`)
+      .all(...ids.map(String)) as { id: string; isFile: number }[]
+    if (!rows.length) return sendStatus(reply, 400)
+    sendStatus(reply, 200)
+    for (const row of rows) {
+      if (row.isFile) app.log.warn('[LibraryItemController] Re-scanning file library items not yet supported')
+      else await ctx.scanner.scanLibraryItem(row.id).catch((err) => app.log.error({ err }, `Failed to scan library item "${row.id}"`))
+    }
+    return reply
+  })
+
+  app.post('/items/:id/scan', async (req, reply) => {
+    const item = itemFor(req, reply)
+    if (!item) return reply
+    if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
+    if (item.row.isFile) return sendStatus(reply, 500)
+    const result = await ctx.scanner.scanLibraryItem(item.row.id)
+    return { result: Object.keys(ScanResult).find((key) => ScanResult[key as keyof typeof ScanResult] == result) }
+  })
+
+  app.get('/items/:id/ffprobe/:fileid', async (req, reply) => {
+    const { fileid } = req.params as Params
+    const item = itemFor(req, reply)
+    if (!item) return reply
+    if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
+    const audioFiles: AudioFile[] =
+      item.media.kind === 'book'
+        ? item.media.audioFiles
+        : (db.prepare('SELECT audioFile FROM podcastEpisodes WHERE podcastId = ?').pluck().all(item.media.row.id) as (string | null)[])
+            .map((a) => parseJson<AudioFile | null>(a, null))
+            .filter((a): a is AudioFile => !!a)
+    const audioFile = audioFiles.find((af) => af.ino === fileid)
+    if (!audioFile) return sendStatus(reply, 404)
+    return audioFileScanner.probeAudioFile(audioFile.metadata.path)
   })
 
   app.post('/items/batch/get', async (req, reply) => {

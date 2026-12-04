@@ -83,6 +83,12 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    guard; uploads keep upstream's post-release safety rules)*
 5. **Scanner.** Folder scan for books and podcasts (audio tags, OPF, NFO, `metadata.json`, folder names), the
    watcher, and the incremental index. From here Shelf Server can run without a prior upstream database.
+   *(done: library, item and batch scans, the watcher (and `/api/watcher/update`), scan crons, tasks and their
+   socket events, raw ffprobe. Upstream's parsers and file objects are vendored as-is; its scanners are ported to
+   raw SQL. A contract test scans a corpus covering every metadata source and naming rule on both servers and
+   compares items, authors, series, rescans, missing and new items, and forced rescans. Rescans are incremental
+   the way upstream's are (unchanged folders and files are skipped by mtime and inode); the persistent file index
+   and parallel ffprobe in the improvements above are still to come.)*
 6. **Podcasts.** Feed parsing, episode downloads, auto-download cron, iTunes search, OPML.
 7. **Metadata providers and matching** with the review queue.
 8. **The rest of parity:** RSS feeds out, shares, backups, notifications, email to e-reader, OIDC, ab-merge,

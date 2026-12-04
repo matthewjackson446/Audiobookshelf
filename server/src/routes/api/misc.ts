@@ -105,6 +105,20 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
     return { rowsUpdated, serverSettings: serverSettingsForBrowser(ctx.settings()) }
   })
 
+  // A file change from outside (e.g. a script that moved files where the watcher can't see, such as a network share).
+  app.post('/watcher/update', async (req, reply) => {
+    if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
+    const { libraryId, path: p, type, oldPath } = (req.body ?? {}) as Record<string, any>
+    if (!libraryId || !p || !type) return sendStatus(reply, 400)
+    if (type === 'add') ctx.watcher.onFileAdded(libraryId, p)
+    else if (type === 'unlink') ctx.watcher.onFileRemoved(libraryId, p)
+    else if (type === 'rename') {
+      if (!oldPath) return sendStatus(reply, 400)
+      ctx.watcher.onFileRename(libraryId, oldPath, p)
+    } else return sendStatus(reply, 400)
+    return sendStatus(reply, 200)
+  })
+
   app.post('/validate-cron', async (req, reply) => {
     const expression = ((req.body ?? {}) as { expression?: unknown }).expression
     if (!expression) return sendStatus(reply, 400)
@@ -198,9 +212,9 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
     }
   })
 
-  // Background tasks (scans, downloads, embeds) arrive with the scanner and podcasts; until then there are none.
+  // Embed-metadata queue data arrives with milestone 7's tools.
   app.get('/tasks', async (req) => {
-    const data: Record<string, unknown> = { tasks: [] }
+    const data: Record<string, unknown> = { tasks: ctx.tasks.tasks.map((t) => t.toJSON()) }
     if (String((req.query as { include?: string }).include || '').split(',').includes('queue')) data.queuedTaskData = { embedMetadata: [] }
     return data
   })

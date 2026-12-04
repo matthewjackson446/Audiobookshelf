@@ -17,6 +17,7 @@ import { checkRemoveAuthorsWithNoBooks, checkRemoveEmptySeries, deleteLibraryIte
 import { canAccessItem, loadItems } from '../../models/media.js'
 import { canAccessLibrary, canDownload, canUpdate, isAdminOrUp } from '../../models/user.js'
 import { decodeFilterValue } from '../../util/text.js'
+import { loadScanLibrary } from '../../scanner/libraryScanner.js'
 import { libraryMiddleware } from './libraryContext.js'
 
 type Body = Record<string, any>
@@ -146,7 +147,9 @@ export async function libraryAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     // Upstream answers with the instance it just created, which has no lastScanVersion yet.
     const { lastScanVersion: _v, ...json } = libraryToOldJSON(db, libraries.byId(db, id)!)
     ctx.sockets.emitter('library_added', json, (u) => canAccessLibrary(u, id))
-    // Folder watching and scanning arrive with the scanner (milestone 5).
+    ctx.watcher.addLibrary(id)
+    // Upstream only starts a new library's scan cron on the next restart; ours starts now.
+    ctx.libraryCrons.update(id)
     return json
   })
 
@@ -255,7 +258,12 @@ export async function libraryAdminRoutes(app: FastifyInstance, ctx: Ctx) {
       hasUpdates = true
     }
     const fresh = libraries.byId(db, library.id)!
-    if (hasUpdates) emitLibrary('library_updated', fresh)
+    if (hasUpdates) {
+      // Both compare against what they run now, so calling them on any change is enough.
+      ctx.libraryCrons.update(lr.library.id)
+      ctx.watcher.updateLibrary(lr.library.id)
+      emitLibrary('library_updated', fresh)
+    }
     return libraryToOldJSON(db, fresh)
   })
 
@@ -264,6 +272,9 @@ export async function libraryAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!lr) return reply
     if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
     const library = lr.library
+    ctx.watcher.removeLibrary(library.id, library.name ?? '')
+    // Upstream leaves a deleted library's scan cron running until restart (it then finds no library).
+    ctx.libraryCrons.remove(library.id)
     db.prepare('DELETE FROM collections WHERE libraryId = ?').run(library.id)
     const itemIds = db.prepare('SELECT id FROM libraryItems WHERE libraryId = ?').pluck().all(library.id) as string[]
     for (const item of loadItems(db, itemIds, { episodes: true, bookRelations: false })) deleteLibraryItem(ctx, item)
@@ -289,6 +300,17 @@ export async function libraryAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     checkRemoveAuthorsWithNoBooks(ctx, authorIds)
     checkRemoveEmptySeries(ctx, seriesIds)
     return sendStatus(reply, 200)
+  })
+
+  app.post('/libraries/:id/scan', async (req, reply) => {
+    const lr = libraryMiddleware(ctx, req, reply)
+    if (!lr) return reply
+    if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
+    sendStatus(reply, 200)
+    const library = loadScanLibrary(ctx, lr.library.id)
+    if (library) await ctx.scanner.scan(library, (req.query as { force?: string }).force === '1')
+    app.log.info('[LibraryController] Scan complete')
+    return reply
   })
 
   app.post('/libraries/order', async (req, reply) => {

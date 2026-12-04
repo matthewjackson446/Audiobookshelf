@@ -406,23 +406,8 @@ export function fileTimestampsWithIno(p: string): FileStamp | null {
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
 
-/**
- * Writes metadata.json for an item: into /metadata/items/<id>, or next to the item when the server stores metadata
- * with items (and then lists it among the item's files).
- */
-export function saveMetadataFile(ctx: Ctx, itemId: string) {
-  const { db } = ctx
-  const item = loadItem(db, itemId)
-  if (!item) return
-  const settings = ctx.settings()
-  let dir = path.join(ctx.config.metadataPath, 'items', item.row.id)
-  let withItem = settings.storeMetadataWithItem
-  if (withItem && !item.row.isFile && item.row.path) dir = item.row.path
-  else {
-    withItem = false
-    fs.mkdirSync(dir, { recursive: true })
-  }
-  const filePath = path.join(dir, `metadata.${settings.metadataFileFormat}`)
+/** The metadata.json contents for an item (keys and order as upstream's abmetadataGenerator). */
+export function metadataFileJson(item: LoadedItem): Record<string, unknown> {
   const media = item.media
   let json: Record<string, unknown>
   if (media.kind === 'book') {
@@ -466,7 +451,27 @@ export function saveMetadataFile(ctx: Ctx, itemId: string) {
       podcastType: p.podcastType
     }
   }
-  fs.writeFileSync(filePath, JSON.stringify(json, null, 2))
+  return json
+}
+
+/**
+ * Writes metadata.json for an item: into /metadata/items/<id>, or next to the item when the server stores metadata
+ * with items (and then lists it among the item's files).
+ */
+export function saveMetadataFile(ctx: Ctx, itemId: string) {
+  const { db } = ctx
+  const item = loadItem(db, itemId)
+  if (!item) return
+  const settings = ctx.settings()
+  let dir = path.join(ctx.config.metadataPath, 'items', item.row.id)
+  let withItem = settings.storeMetadataWithItem
+  if (withItem && !item.row.isFile && item.row.path) dir = item.row.path
+  else {
+    withItem = false
+    fs.mkdirSync(dir, { recursive: true })
+  }
+  const filePath = path.join(dir, `metadata.${settings.metadataFileFormat}`)
+  fs.writeFileSync(filePath, JSON.stringify(metadataFileJson(item), null, 2))
   if (!withItem) return
 
   // Stored with the item: list metadata.json among its files, and refresh the folder's times and size.

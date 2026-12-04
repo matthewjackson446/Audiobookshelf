@@ -42,8 +42,19 @@ allowed for in the contract tests, and listed here.
     same rules. v2.38.0 writes over whatever is there.
   - Adding a book to a collection twice at once can't fail on the unique pair; playlist batch adds only take
     items from the playlist's library; a series with no books the user can see is a 404.
-- **Scans and the watcher** (milestone 5): a library made through the API is not scanned or watched, and an
-  upload is not added as an item, until the scanner arrives. `GET /api/tasks` lists no tasks until then.
+- **The scanner** is upstream's own code where it can be (file objects, ffprobe parsing, OPF/NFO/EPUB/comic
+  parsers, folder grouping, the watcher library, copied as `src/vendor/abs/scan`), and a port of its scanners on
+  raw SQL. Where it differs:
+  - **CBR comics are not read** (upstream uses node-unrar-js, a WebAssembly unrar); CBZ, CB7 and EPUB are.
+  - **No online cover search during scans** (`scannerFindCovers`) until metadata providers arrive (milestone 7).
+  - **OPF files are parsed leniently.** Upstream's xml2js (sax, strict) gives up on malformed XML; ours reads what
+    it can, with the same output for well-formed files.
+  - **A new library's scan cron starts straight away**, and a deleted library's stops. Upstream starts it only
+    on the next restart, and leaves a deleted library's running (it then finds no library).
+  - **Filter data during a scan.** Upstream adds each new genre, narrator and so on to its cached `/filterdata`
+    as it scans (unsorted, with counts left at 0); ours is always rebuilt (see above).
+  - **`cancel_scan`** is the one socket event in that we handle so far.
+- **Embed-metadata queue** (milestone 7): `GET /api/tasks?include=queue` gives `embedMetadata: []` until then.
 - **Podcast auto-download schedules** (milestone 6) are saved and validated but don't run yet.
 - **Item zips** are built by archiver with no compression, as upstream, so the same files in the same order; the
   bytes differ only in entry times.
@@ -152,7 +163,7 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/items/batch/update` (contract)
 - [x] `POST /api/items/batch/get` (contract)
 - [ ] `POST /api/items/batch/quickmatch`
-- [ ] `POST /api/items/batch/scan`
+- [x] `POST /api/items/batch/scan` (contract)
 - [x] `GET /api/items/:id` (contract)
 - [x] `DELETE /api/items/:id`
 - [x] `GET /api/items/:id/download` (contract)
@@ -165,10 +176,10 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/items/:id/play` (contract)
 - [x] `POST /api/items/:id/play/:episodeId` (contract)
 - [x] `PATCH /api/items/:id/tracks` (contract)
-- [ ] `POST /api/items/:id/scan`
+- [x] `POST /api/items/:id/scan` (contract)
 - [x] `GET /api/items/:id/metadata-object` (contract)
 - [x] `POST /api/items/:id/chapters` (contract)
-- [ ] `GET /api/items/:id/ffprobe/:fileid`
+- [x] `GET /api/items/:id/ffprobe/:fileid` (contract)
 - [x] `GET /api/items/:id/file/:fileid` (contract)
 - [x] `DELETE /api/items/:id/file/:fileid`
 - [x] `GET /api/items/:id/file/:fileid/download` (contract)
@@ -197,7 +208,7 @@ allowed for in the contract tests, and listed here.
 - [x] `PATCH /api/libraries/:id/narrators/:narratorId` (contract)
 - [x] `DELETE /api/libraries/:id/narrators/:narratorId` (contract)
 - [ ] `GET /api/libraries/:id/matchall`
-- [ ] `POST /api/libraries/:id/scan`
+- [x] `POST /api/libraries/:id/scan` (contract)
 - [x] `GET /api/libraries/:id/recent-episodes` (contract)
 - [ ] `GET /api/libraries/:id/opml`
 - [x] `POST /api/libraries/order` (contract)
@@ -343,4 +354,4 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/validate-cron` (contract)
 
 ## /api/watcher
-- [ ] `POST /api/watcher/update`
+- [x] `POST /api/watcher/update`

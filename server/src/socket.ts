@@ -21,6 +21,8 @@ export class SocketHub {
   private servers: Server[] = []
   /** The user JSON in user_online/offline, with their open playback session. Set once playback exists. */
   publicUser: (u: User) => unknown = (u) => userToJSONForPublic(u)
+  /** An admin's cancel_scan. Set once the scanner exists. */
+  cancelScan: (libraryId: string) => void = () => {}
 
   constructor(
     private readonly db: Db,
@@ -47,6 +49,11 @@ export class SocketHub {
 
     socket.on('auth', (token: unknown) => this.authenticate(client, token))
     socket.on('ping', () => socket.emit('pong'))
+    socket.on('cancel_scan', (libraryId: unknown) => {
+      if (!client.user || !isAdminOrUp(client.user)) return void this.log.warn(`[SocketAuthority] Unauthorized cancel_scan socket event from socket ${socket.id}`)
+      this.log.debug(`[SocketAuthority] Cancel scan ${libraryId}`)
+      this.cancelScan(String(libraryId))
+    })
     socket.on('message_all_users', (payload: { message?: string } | undefined) => {
       if (client.user && isAdminOrUp(client.user)) this.emitter('admin_message', payload?.message || '')
     })
