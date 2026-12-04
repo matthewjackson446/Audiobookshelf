@@ -7,6 +7,7 @@ const nameString = require('./abs/parseNameString.cjs') as {
   nameToLastFirst(name: string): string
   parse(nameString: string): { names: string[] } | null
   checkNamesAreEqual(a: string, b: string): boolean
+  dedupeNames(names: unknown): string[]
 }
 const sanitizer = require('./abs/htmlSanitizer.cjs') as {
   sanitize(html: unknown): string
@@ -15,6 +16,7 @@ const sanitizer = require('./abs/htmlSanitizer.cjs') as {
 
 export const nameToLastFirst = nameString.nameToLastFirst
 export const parseNameString = nameString.parse
+export const dedupeNames = nameString.dedupeNames
 export const sanitizeHtml = sanitizer.sanitize
 export const stripAllTags = sanitizer.stripAllTags
 

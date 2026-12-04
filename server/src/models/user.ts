@@ -148,6 +148,61 @@ export const users = {
     db.prepare('UPDATE users SET pash = ?, updatedAt = ? WHERE id = ?').run(pash, toDbDate(), user.id)
   },
 
+  /** Writes every stored field of `user` back, with a new updatedAt (Sequelize's save after edits). */
+  save(db: Db, user: User): void {
+    user.updatedAt = new Date()
+    db.prepare(
+      `UPDATE users SET username = ?, email = ?, pash = ?, type = ?, token = ?, isActive = ?, isLocked = ?, lastSeen = ?, permissions = ?,
+       bookmarks = ?, extraData = ?, updatedAt = ? WHERE id = ?`
+    ).run(
+      user.username,
+      user.email,
+      user.pash,
+      user.type,
+      user.token,
+      toDbBool(user.isActive),
+      toDbBool(user.isLocked),
+      user.lastSeen ? toDbDate(user.lastSeen) : null,
+      JSON.stringify(user.permissions),
+      JSON.stringify(user.bookmarks),
+      JSON.stringify(user.extraData),
+      toDbDate(user.updatedAt),
+      user.id
+    )
+  },
+
+  /** Inserts a fully formed user (upstream's userModel.create from UserController.create). */
+  insert(db: Db, user: Omit<User, 'createdAt' | 'updatedAt' | 'lastSeen' | 'isLocked'>): User {
+    const now = toDbDate()
+    db.prepare(
+      `INSERT INTO users (id, username, email, pash, type, token, isActive, isLocked, lastSeen, permissions, bookmarks, extraData, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`
+    ).run(
+      user.id,
+      user.username,
+      user.email,
+      user.pash,
+      user.type,
+      user.token,
+      toDbBool(user.isActive),
+      JSON.stringify(user.permissions),
+      JSON.stringify(user.bookmarks),
+      JSON.stringify(user.extraData),
+      now,
+      now
+    )
+    return users.byId(db, user.id)!
+  },
+
+  /** Upstream's checkUserExistsWithUsername: an exact (case-sensitive) match. */
+  usernameExists(db: Db, username: string): boolean {
+    return !!db.prepare('SELECT 1 FROM users WHERE username = ? LIMIT 1').get(username)
+  },
+
+  all(db: Db): User[] {
+    return (db.prepare('SELECT * FROM users ORDER BY rowid').all() as UserRow[]).map((r) => fromRow(r)!)
+  },
+
   setActive(db: Db, user: User, active: boolean): void {
     user.isActive = active
     db.prepare('UPDATE users SET isActive = ?, updatedAt = ? WHERE id = ?').run(toDbBool(active), toDbDate(), user.id)
@@ -155,6 +210,11 @@ export const users = {
 }
 
 export const isAdminOrUp = (u: User) => u.type === 'root' || u.type === 'admin'
+/** Upstream's canUpdate/canDelete/canDownload/canUpload getters: the permission, and the account active. */
+export const canUpdate = (u: User) => !!u.permissions?.update && u.isActive
+export const canDelete = (u: User) => !!u.permissions?.delete && u.isActive
+export const canDownload = (u: User) => !!u.permissions?.download && u.isActive
+export const canUpload = (u: User) => !!u.permissions?.upload && u.isActive
 
 export function canAccessLibrary(u: User, libraryId: string): boolean {
   if (u.permissions?.accessAllLibraries) return true

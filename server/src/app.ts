@@ -1,5 +1,6 @@
 import cookie from '@fastify/cookie'
 import formbody from '@fastify/formbody'
+import multipart from '@fastify/multipart'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { TokenManager } from './auth/tokens.js'
@@ -30,15 +31,33 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   app.removeContentTypeParser('application/json')
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
     if (body === '' || body === undefined) return done(null, {})
+    // body-parser's strict mode: only an object or array at the top level.
+    const first = /^[\x20\x09\x0a\x0d]*(.)/.exec(body as string)?.[1]
+    let parsed: unknown
     try {
-      done(null, JSON.parse(body as string))
-    } catch (err) {
-      ;(err as { statusCode?: number }).statusCode = 400
-      done(err as Error, undefined)
+      if (first !== '{' && first !== '[') throw new Error('strict')
+      parsed = JSON.parse(body as string)
+    } catch {
+      return done(Object.assign(new Error('Bad Request'), { statusCode: 400, expressBodyError: true }), undefined)
     }
+    done(null, parsed)
+  })
+  // Express answers a body it can't parse with finalhandler's HTML error page.
+  app.setErrorHandler((err, _req, reply) => {
+    if ((err as { expressBodyError?: boolean }).expressBodyError) {
+      return reply
+        .code(400)
+        .header('content-security-policy', "default-src 'none'")
+        .header('x-content-type-options', 'nosniff')
+        .type('text/html; charset=utf-8')
+        .send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Bad Request</pre>\n</body>\n</html>\n')
+    }
+    return reply.send(err)
   })
   await app.register(formbody)
   await app.register(cookie)
+  // Uploads (covers, books, backups) of any size, as express-fileupload takes them.
+  await app.register(multipart, { limits: { fileSize: Infinity, files: Infinity, fieldSize: 1024 * 1024 } })
   // reply.sendFile/download with range requests, for audio, ebooks and HLS segments. No static routes of its own.
   await app.register(fastifyStatic, { root: config.metadataPath, serve: false })
 

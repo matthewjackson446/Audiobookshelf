@@ -2,7 +2,14 @@ import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
 import { bearerToken, sendStatus } from '../../http.js'
 import { apiKeyRoutes } from './apiKeys.js'
+import { collectionRoutes } from './collections.js'
 import { entityRoutes } from './entities.js'
+import { itemRoutes } from './items.js'
+import { libraryAdminRoutes } from './libraryAdmin.js'
+import { metadataAdminRoutes } from './metadataAdmin.js'
+import { uploadRoutes } from './uploads.js'
+import { miscRoutes } from './misc.js'
+import { userRoutes } from './users.js'
 import { libraryRoutes } from './libraries.js'
 import { meRoutes } from './me.js'
 import { playRoutes } from './play.js'
@@ -27,6 +34,13 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
   await app.register(apiKeyRoutes, ctx)
   await app.register(libraryRoutes, ctx)
   await app.register(entityRoutes, ctx)
+  await app.register(itemRoutes, ctx)
+  await app.register(libraryAdminRoutes, ctx)
+  await app.register(metadataAdminRoutes, ctx)
+  await app.register(uploadRoutes, ctx)
+  await app.register(collectionRoutes, ctx)
+  await app.register(userRoutes, ctx)
+  await app.register(miscRoutes, ctx)
   await app.register(playRoutes, ctx)
   await app.register(sessionRoutes, ctx)
 }

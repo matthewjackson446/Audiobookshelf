@@ -78,7 +78,9 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    run end to end: sign in, home shelves, streaming, seeking across tracks, bookmarks, closing, downloading,
    offline play synced on reconnect, and stats)*
 4. **Writes.** Collections, playlists, item metadata edits, covers upload, mark finished, delete items, user
-   admin, library admin, server settings, uploads.
+   admin, library admin, server settings, uploads. *(done: 65 routes, compared with the official server by 11
+   contract groups that put back what they change; cover and author-image URLs are fetched through an SSRF
+   guard; uploads keep upstream's post-release safety rules)*
 5. **Scanner.** Folder scan for books and podcasts (audio tags, OPF, NFO, `metadata.json`, folder names), the
    watcher, and the incremental index. From here Shelf Server can run without a prior upstream database.
 6. **Podcasts.** Feed parsing, episode downloads, auto-download cron, iTunes search, OPML.
@@ -104,6 +106,9 @@ server/
     socket/           socket.io auth and events
     scanner/          scan, probe, watcher, file index
     playback/         playback sessions, progress, HLS via ffmpeg
+    net/              outgoing downloads behind the SSRF guard
+    covers.ts         cover upload, download and validation
+    uploads.ts        upload destination rules
     providers/        metadata providers
     shared/           API types shared with the client
   test/               unit tests and contract tests

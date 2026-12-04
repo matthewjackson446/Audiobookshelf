@@ -3,7 +3,6 @@ import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
 import { sendStatus } from '../../http.js'
 import { serveImage } from '../../images.js'
-import { collectionToOldJSONExpanded, collections, playlistToOldJSONExpanded, playlists } from '../../models/collections.js'
 import { authorToOldJSON, canAccessItem, itemToOldJSON, itemToOldJSONExpanded, itemToOldJSONMinified, loadItem, loadItems, seriesToOldJSON, type AuthorRow, type LoadedBook, type SeriesRow } from '../../models/media.js'
 import { toOldMediaProgress, type MediaProgressRow } from '../../models/mediaProgress.js'
 import { canAccessLibrary } from '../../models/user.js'
@@ -126,43 +125,5 @@ export async function entityRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     if (include.includes('rssfeed')) json.rssFeed = null // RSS feeds: milestone 8
     return json
-  })
-
-  // ---------- Collections ----------
-
-  app.get('/collections', async (req) => {
-    const o = serialiseOpts(ctx)
-    const list = collections
-      .all(db)
-      .map((c) => collectionToOldJSONExpanded(db, c, req.user, o))
-      .filter((c): c is NonNullable<typeof c> => !!c && canAccessLibrary(req.user, c.libraryId as string))
-    return { collections: list }
-  })
-
-  app.get('/collections/:id', async (req, reply) => {
-    const c = collections.byId(db, (req.params as { id: string }).id)
-    if (!c || !canAccessLibrary(req.user, c.libraryId as string)) return reply.code(404).type('text/html; charset=utf-8').send('Collection not found')
-    const json = collectionToOldJSONExpanded(db, c, req.user, serialiseOpts(ctx))
-    if (!json) return sendStatus(reply, 404)
-    return json
-  })
-
-  // ---------- Playlists ----------
-
-  app.get('/playlists', async (req) => {
-    const o = serialiseOpts(ctx)
-    const list = playlists
-      .forUser(db, req.user.id)
-      .filter((p) => canAccessLibrary(req.user, p.libraryId as string))
-      .map((p) => playlistToOldJSONExpanded(db, p, o))
-    return { playlists: list }
-  })
-
-  app.get('/playlists/:id', async (req, reply) => {
-    const p = playlists.byId(db, (req.params as { id: string }).id)
-    if (!p) return reply.code(404).type('text/html; charset=utf-8').send('Playlist not found')
-    if (p.userId !== req.user.id) return sendStatus(reply, 403)
-    if (!canAccessLibrary(req.user, p.libraryId as string)) return reply.code(404).type('text/html; charset=utf-8').send('Playlist not found')
-    return playlistToOldJSONExpanded(db, p, serialiseOpts(ctx))
   })
 }

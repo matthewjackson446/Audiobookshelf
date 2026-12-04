@@ -15,6 +15,9 @@ copy_db() {
 }
 # Read-only routes first. Then the playback tests, which change the official server's state, on a fresh copy.
 copy_db
-ABS_DB="$TMP/absdatabase.sqlite" npx vitest run test/contract --exclude '**/playback.contract.test.ts'
+ABS_DB="$TMP/absdatabase.sqlite" npx vitest run test/contract --exclude '**/playback.contract.test.ts' --exclude '**/writes.contract.test.ts'
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PLAYBACK=1 npx vitest run test/contract/playback.contract.test.ts
+# Writes create, change and remove their own data on the official server, on another fresh copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_WRITES=1 npx vitest run test/contract/writes.contract.test.ts

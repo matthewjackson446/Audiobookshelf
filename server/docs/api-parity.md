@@ -32,6 +32,21 @@ allowed for in the contract tests, and listed here.
 - **Transcoding runs ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments, segment length and
   playlist; segments come out byte-for-byte the same size.
 - **Shares** (milestone 8): `/api/sessions/open` returns `shareSessions: []` until then.
+- **Fixes from upstream after v2.38.0 are kept.** Some write routes were ported from upstream's code a day past
+  the release, which has these fixes; v2.38.0 itself does not:
+  - Author descriptions are sanitised like book descriptions (v2.38.0 stores `<script>` as sent).
+  - Uploads never overwrite a file, never land inside another item's folder or outside the library folder, and
+    are rolled back if they fail. A conflict is a 409 with `{ code, error }` (`UPLOAD_PATH_EXISTS`,
+    `UPLOAD_LIBRARY_ITEM_EXISTS`, `UPLOAD_DUPLICATE_FILENAME`); adding files to an existing folder needs update
+    permission, and `overwrite: true` needs update and delete. `POST /api/filesystem/pathexists` applies the
+    same rules. v2.38.0 writes over whatever is there.
+  - Adding a book to a collection twice at once can't fail on the unique pair; playlist batch adds only take
+    items from the playlist's library; a series with no books the user can see is a 404.
+- **Scans and the watcher** (milestone 5): a library made through the API is not scanned or watched, and an
+  upload is not added as an item, until the scanner arrives. `GET /api/tasks` lists no tasks until then.
+- **Podcast auto-download schedules** (milestone 6) are saved and validated but don't run yet.
+- **Item zips** are built by archiver with no compression, as upstream, so the same files in the same order; the
+  bytes differ only in entry times.
 
 ## Outside /api
 - [x] `POST /login` (contract)
@@ -73,12 +88,12 @@ allowed for in the contract tests, and listed here.
 
 ## /api/authors
 - [x] `GET /api/authors/:id` (contract)
-- [ ] `PATCH /api/authors/:id`
-- [ ] `DELETE /api/authors/:id`
+- [x] `PATCH /api/authors/:id` (contract)
+- [x] `DELETE /api/authors/:id` (contract)
 - [ ] `POST /api/authors/:id/match`
 - [x] `GET /api/authors/:id/image` (contract)
-- [ ] `POST /api/authors/:id/image`
-- [ ] `DELETE /api/authors/:id/image`
+- [x] `POST /api/authors/:id/image` (contract)
+- [x] `DELETE /api/authors/:id/image` (contract)
 
 ## /api/backups
 - [ ] `GET /api/backups`
@@ -94,15 +109,15 @@ allowed for in the contract tests, and listed here.
 - [ ] `POST /api/cache/items/purge`
 
 ## /api/collections
-- [ ] `POST /api/collections`
+- [x] `POST /api/collections` (contract)
 - [x] `GET /api/collections` (contract)
 - [x] `GET /api/collections/:id` (contract)
-- [ ] `PATCH /api/collections/:id`
-- [ ] `DELETE /api/collections/:id`
-- [ ] `POST /api/collections/:id/book`
-- [ ] `DELETE /api/collections/:id/book/:bookId`
-- [ ] `POST /api/collections/:id/batch/add`
-- [ ] `POST /api/collections/:id/batch/remove`
+- [x] `PATCH /api/collections/:id` (contract)
+- [x] `DELETE /api/collections/:id` (contract)
+- [x] `POST /api/collections/:id/book` (contract)
+- [x] `DELETE /api/collections/:id/book/:bookId` (contract)
+- [x] `POST /api/collections/:id/batch/add` (contract)
+- [x] `POST /api/collections/:id/batch/remove` (contract)
 
 ## /api/custom-metadata-providers
 - [ ] `GET /api/custom-metadata-providers`
@@ -124,50 +139,50 @@ allowed for in the contract tests, and listed here.
 - [ ] `POST /api/feeds/:id/close`
 
 ## /api/filesystem
-- [ ] `GET /api/filesystem`
-- [ ] `POST /api/filesystem/pathexists`
+- [x] `GET /api/filesystem` (contract)
+- [x] `POST /api/filesystem/pathexists` (contract)
 
 ## /api/genres
-- [ ] `GET /api/genres`
-- [ ] `POST /api/genres/rename`
-- [ ] `DELETE /api/genres/:genre`
+- [x] `GET /api/genres` (contract)
+- [x] `POST /api/genres/rename` (contract)
+- [x] `DELETE /api/genres/:genre` (contract)
 
 ## /api/items
-- [ ] `POST /api/items/batch/delete`
-- [ ] `POST /api/items/batch/update`
-- [ ] `POST /api/items/batch/get`
+- [x] `POST /api/items/batch/delete` (contract)
+- [x] `POST /api/items/batch/update` (contract)
+- [x] `POST /api/items/batch/get` (contract)
 - [ ] `POST /api/items/batch/quickmatch`
 - [ ] `POST /api/items/batch/scan`
 - [x] `GET /api/items/:id` (contract)
-- [ ] `DELETE /api/items/:id`
-- [ ] `GET /api/items/:id/download`
-- [ ] `PATCH /api/items/:id/media`
+- [x] `DELETE /api/items/:id`
+- [x] `GET /api/items/:id/download` (contract)
+- [x] `PATCH /api/items/:id/media` (contract)
 - [x] `GET /api/items/:id/cover` (contract)
-- [ ] `POST /api/items/:id/cover`
-- [ ] `PATCH /api/items/:id/cover`
-- [ ] `DELETE /api/items/:id/cover`
+- [x] `POST /api/items/:id/cover` (contract)
+- [x] `PATCH /api/items/:id/cover` (contract)
+- [x] `DELETE /api/items/:id/cover` (contract)
 - [ ] `POST /api/items/:id/match`
 - [x] `POST /api/items/:id/play` (contract)
 - [x] `POST /api/items/:id/play/:episodeId` (contract)
-- [ ] `PATCH /api/items/:id/tracks`
+- [x] `PATCH /api/items/:id/tracks` (contract)
 - [ ] `POST /api/items/:id/scan`
-- [ ] `GET /api/items/:id/metadata-object`
-- [ ] `POST /api/items/:id/chapters`
+- [x] `GET /api/items/:id/metadata-object` (contract)
+- [x] `POST /api/items/:id/chapters` (contract)
 - [ ] `GET /api/items/:id/ffprobe/:fileid`
 - [x] `GET /api/items/:id/file/:fileid` (contract)
-- [ ] `DELETE /api/items/:id/file/:fileid`
+- [x] `DELETE /api/items/:id/file/:fileid`
 - [x] `GET /api/items/:id/file/:fileid/download` (contract)
 - [x] `GET /api/items/:id/ebook/:fileid?` (contract)
-- [ ] `PATCH /api/items/:id/ebook/:fileid/status`
+- [x] `PATCH /api/items/:id/ebook/:fileid/status` (contract)
 
 ## /api/libraries
-- [ ] `POST /api/libraries`
+- [x] `POST /api/libraries` (contract)
 - [x] `GET /api/libraries` (contract)
 - [x] `GET /api/libraries/:id` (contract)
-- [ ] `PATCH /api/libraries/:id`
-- [ ] `DELETE /api/libraries/:id`
+- [x] `PATCH /api/libraries/:id` (contract)
+- [x] `DELETE /api/libraries/:id` (contract)
 - [x] `GET /api/libraries/:id/items` (contract)
-- [ ] `DELETE /api/libraries/:id/issues`
+- [x] `DELETE /api/libraries/:id/issues` (contract)
 - [ ] `GET /api/libraries/:id/episode-downloads`
 - [x] `GET /api/libraries/:id/series` (contract)
 - [x] `GET /api/libraries/:id/series/:seriesId` (contract)
@@ -179,16 +194,16 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/libraries/:id/stats` (contract)
 - [x] `GET /api/libraries/:id/authors` (contract)
 - [x] `GET /api/libraries/:id/narrators` (contract)
-- [ ] `PATCH /api/libraries/:id/narrators/:narratorId`
-- [ ] `DELETE /api/libraries/:id/narrators/:narratorId`
+- [x] `PATCH /api/libraries/:id/narrators/:narratorId` (contract)
+- [x] `DELETE /api/libraries/:id/narrators/:narratorId` (contract)
 - [ ] `GET /api/libraries/:id/matchall`
 - [ ] `POST /api/libraries/:id/scan`
 - [x] `GET /api/libraries/:id/recent-episodes` (contract)
 - [ ] `GET /api/libraries/:id/opml`
-- [ ] `POST /api/libraries/order`
-- [ ] `POST /api/libraries/:id/remove-metadata`
+- [x] `POST /api/libraries/order` (contract)
+- [x] `POST /api/libraries/:id/remove-metadata` (contract)
 - [ ] `GET /api/libraries/:id/podcast-titles`
-- [ ] `GET /api/libraries/:id/download`
+- [x] `GET /api/libraries/:id/download` (contract)
 
 ## /api/logger-data
 - [ ] `GET /api/logger-data`
@@ -211,7 +226,7 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/me/item/:id/bookmark` (contract)
 - [x] `PATCH /api/me/item/:id/bookmark` (contract)
 - [x] `DELETE /api/me/item/:id/bookmark/:time` (contract)
-- [ ] `PATCH /api/me/password`
+- [x] `PATCH /api/me/password` (contract)
 - [x] `GET /api/me/items-in-progress` (contract)
 - [x] `GET /api/me/series/:id/remove-from-continue-listening` (contract)
 - [x] `GET /api/me/series/:id/readd-to-continue-listening` (contract)
@@ -231,16 +246,16 @@ allowed for in the contract tests, and listed here.
 - [ ] `GET /api/notifications/:id/test`
 
 ## /api/playlists
-- [ ] `POST /api/playlists`
+- [x] `POST /api/playlists` (contract)
 - [x] `GET /api/playlists` (contract)
 - [x] `GET /api/playlists/:id` (contract)
-- [ ] `PATCH /api/playlists/:id`
-- [ ] `DELETE /api/playlists/:id`
-- [ ] `POST /api/playlists/:id/item`
-- [ ] `DELETE /api/playlists/:id/item/:libraryItemId/:episodeId?`
-- [ ] `POST /api/playlists/:id/batch/add`
-- [ ] `POST /api/playlists/:id/batch/remove`
-- [ ] `POST /api/playlists/collection/:collectionId`
+- [x] `PATCH /api/playlists/:id` (contract)
+- [x] `DELETE /api/playlists/:id` (contract)
+- [x] `POST /api/playlists/:id/item` (contract)
+- [x] `DELETE /api/playlists/:id/item/:libraryItemId/:episodeId?` (contract)
+- [x] `POST /api/playlists/:id/batch/add` (contract)
+- [x] `POST /api/playlists/:id/batch/remove` (contract)
+- [x] `POST /api/playlists/collection/:collectionId` (contract)
 
 ## /api/podcasts
 - [ ] `POST /api/podcasts`
@@ -267,7 +282,7 @@ allowed for in the contract tests, and listed here.
 
 ## /api/series
 - [x] `GET /api/series/:id` (contract)
-- [ ] `PATCH /api/series/:id`
+- [x] `PATCH /api/series/:id` (contract)
 
 ## /api/session
 - [x] `POST /api/session/local` (contract)
@@ -283,26 +298,26 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/sessions/batch/delete` (contract)
 
 ## /api/settings
-- [ ] `PATCH /api/settings`
+- [x] `PATCH /api/settings` (contract)
 
 ## /api/share
 - [ ] `POST /api/share/mediaitem`
 - [ ] `DELETE /api/share/mediaitem/:id`
 
 ## /api/sorting-prefixes
-- [ ] `PATCH /api/sorting-prefixes`
+- [x] `PATCH /api/sorting-prefixes` (contract)
 
 ## /api/stats
-- [ ] `GET /api/stats/year/:year`
-- [ ] `GET /api/stats/server`
+- [x] `GET /api/stats/year/:year` (contract)
+- [x] `GET /api/stats/server` (contract)
 
 ## /api/tags
-- [ ] `GET /api/tags`
-- [ ] `POST /api/tags/rename`
-- [ ] `DELETE /api/tags/:tag`
+- [x] `GET /api/tags` (contract)
+- [x] `POST /api/tags/rename` (contract)
+- [x] `DELETE /api/tags/:tag` (contract)
 
 ## /api/tasks
-- [ ] `GET /api/tasks`
+- [x] `GET /api/tasks` (contract)
 
 ## /api/tools
 - [ ] `POST /api/tools/item/:id/encode-m4b`
@@ -311,21 +326,21 @@ allowed for in the contract tests, and listed here.
 - [ ] `POST /api/tools/batch/embed-metadata`
 
 ## /api/upload
-- [ ] `POST /api/upload`
+- [x] `POST /api/upload` (contract)
 
 ## /api/users
-- [ ] `POST /api/users`
-- [ ] `GET /api/users`
+- [x] `POST /api/users` (contract)
+- [x] `GET /api/users` (contract)
 - [x] `GET /api/users/online`
-- [ ] `GET /api/users/:id`
-- [ ] `PATCH /api/users/:id`
-- [ ] `DELETE /api/users/:id`
-- [ ] `PATCH /api/users/:id/openid-unlink`
+- [x] `GET /api/users/:id` (contract)
+- [x] `PATCH /api/users/:id` (contract)
+- [x] `DELETE /api/users/:id` (contract)
+- [x] `PATCH /api/users/:id/openid-unlink` (contract)
 - [x] `GET /api/users/:id/listening-sessions` (contract)
 - [x] `GET /api/users/:id/listening-stats` (contract)
 
 ## /api/validate-cron
-- [ ] `POST /api/validate-cron`
+- [x] `POST /api/validate-cron` (contract)
 
 ## /api/watcher
 - [ ] `POST /api/watcher/update`

@@ -17,3 +17,18 @@ export function bearerToken(req: FastifyRequest): string | undefined {
 export function isSecure(req: FastifyRequest): boolean {
   return req.protocol === 'https'
 }
+
+/** Express's res.status(code).send(string): a text body sent as text/html, as the official server's errors are. */
+export function sendText(reply: FastifyReply, code: number, message: string) {
+  return reply.code(code).type('text/html; charset=utf-8').send(message)
+}
+
+/** Express's res.json(null), which sends the literal "null". */
+export function sendNull(reply: FastifyReply) {
+  return reply.type('application/json; charset=utf-8').send('null')
+}
+
+/** The httpOnly refresh_token cookie upstream sets on sign-in, refresh and password change. */
+export function setRefreshCookie(req: FastifyRequest, reply: FastifyReply, token: string, maxAgeSeconds: number) {
+  return reply.setCookie('refresh_token', token, { httpOnly: true, secure: isSecure(req), sameSite: 'lax', maxAge: maxAgeSeconds, path: '/' })
+}

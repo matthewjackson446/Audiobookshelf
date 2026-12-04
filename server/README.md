@@ -4,7 +4,8 @@ An Audiobookshelf-compatible server written in TypeScript: same API as the offic
 the official apps work against it, with a better scanner, metadata, admin and operations on top.
 Early days: signing in and browsing (libraries, items, home shelves, filters, series, authors, search, collections,
 playlists, covers) and playback (direct play, HLS transcoding, progress, bookmarks, offline sessions,
-listening stats) work; writes are next. See [PLAN.md](PLAN.md) for the plan and milestones, and
+listening stats) work, and so do writes: collections, playlists, metadata edits, covers, uploads, and user,
+library and server admin. The scanner is next. See [PLAN.md](PLAN.md) for the plan and milestones, and
 [docs/api-parity.md](docs/api-parity.md) for which routes are done and where it deliberately differs.
 
 ```sh

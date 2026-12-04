@@ -92,6 +92,15 @@ export class SocketHub {
     for (const c of this.clients.values()) if (c.user && (!filter || filter(c.user))) c.socket.emit(event, data)
   }
 
+  /** Per-user data: `data(user)` for each signed-in client; nothing is sent where it returns undefined. */
+  emitterEach(event: string, data: (user: User) => unknown): void {
+    for (const c of this.clients.values()) {
+      if (!c.user) continue
+      const d = data(c.user)
+      if (d !== undefined) c.socket.emit(event, d)
+    }
+  }
+
   /** To every client of one user. */
   clientEmitter(userId: string, event: string, data?: unknown): void {
     this.emitter(event, data, (u) => u.id === userId)
