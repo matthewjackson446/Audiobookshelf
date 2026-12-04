@@ -90,6 +90,12 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    the way upstream's are (unchanged folders and files are skipped by mtime and inode); the persistent file index
    and parallel ffprobe in the improvements above are still to come.)*
 6. **Podcasts.** Feed parsing, episode downloads, auto-download cron, iTunes search, OPML.
+   *(done: 17 routes, the download queue with its socket events and tasks, ffmpeg-tagged downloads with the
+   untagged retry, episode checks with the failed-check limit, auto-download crons that follow schedule edits,
+   `maxEpisodesToKeep`, quick match, and OPML import and export. Upstream's feed parser, Fuse.js matching, OPML
+   and iTunes code are vendored. A contract test serves the same feeds to both servers (inside the official
+   server's container, whitelisted past its SSRF filter) and compares feeds, created podcasts, downloaded and
+   tagged episodes, new-episode checks, episode edits, matching, OPML import and export.)*
 7. **Metadata providers and matching** with the review queue.
 8. **The rest of parity:** RSS feeds out, shares, backups, notifications, email to e-reader, OIDC, ab-merge,
    metadata embedding, tools, logs, cache, custom metadata providers.

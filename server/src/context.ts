@@ -5,6 +5,7 @@ import type { Db } from './db/index.js'
 import { getServerSettings, type ServerSettings } from './db/settings.js'
 import type { User } from './models/user.js'
 import type { PlaybackManager } from './playback/manager.js'
+import type { PodcastManager } from './podcasts/manager.js'
 import type { Scanner } from './scanner/libraryScanner.js'
 import type { TaskManager } from './scanner/tasks.js'
 import type { FolderWatcher, LibraryScanCrons } from './scanner/watcher.js'
@@ -22,6 +23,7 @@ export interface Ctx {
   scanner: Scanner
   watcher: FolderWatcher
   libraryCrons: LibraryScanCrons
+  podcasts: PodcastManager
   settings(): ServerSettings
 }
 

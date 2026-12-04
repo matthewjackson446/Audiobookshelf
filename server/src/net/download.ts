@@ -4,6 +4,7 @@ import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
 import { pipeline } from 'node:stream/promises'
+import zlib from 'node:zlib'
 
 /**
  * Outgoing downloads with the official server's SSRF guard (ssrf-req-filter): a request may only connect to a
@@ -79,13 +80,14 @@ export interface DownloadOptions {
   contentTypeFilter?: (contentType: string | undefined) => boolean
   timeoutMs?: number
   maxRedirects?: number
+  headers?: Record<string, string>
 }
 
-/** Streams a URL to a file. Redirects are followed (each hop checked), as axios does. */
-export async function downloadFile(url: string, filePath: string, opts: DownloadOptions = {}): Promise<void> {
+/** Opens a URL, following redirects (each hop checked, as axios does), and returns the 2xx response. */
+export async function openUrl(url: string, opts: DownloadOptions = {}): Promise<http.IncomingMessage> {
   let current = url
   for (let hop = 0; hop <= (opts.maxRedirects ?? 5); hop++) {
-    const res = await request(current, opts.timeoutMs ?? 30000)
+    const res = await request(current, opts.timeoutMs ?? 30000, opts.headers)
     const status = res.statusCode ?? 0
     if (status >= 300 && status < 400 && res.headers.location) {
       res.resume()
@@ -100,13 +102,38 @@ export async function downloadFile(url: string, filePath: string, opts: Download
       res.resume()
       throw new Error(`Invalid content type "${res.headers['content-type'] || ''}"`)
     }
-    await pipeline(res, fs.createWriteStream(filePath))
-    return
+    return res
   }
   throw new Error('Maximum number of redirects exceeded')
 }
 
-function request(url: string, timeoutMs: number): Promise<http.IncomingMessage> {
+/** Streams a URL to a file. */
+export async function downloadFile(url: string, filePath: string, opts: DownloadOptions = {}): Promise<void> {
+  const res = await openUrl(url, opts)
+  await pipeline(res, fs.createWriteStream(filePath))
+}
+
+/** A whole response body, decompressed (gzip, deflate, br), as axios gives it. At most `maxBytes`. */
+export async function fetchBytes(url: string, opts: DownloadOptions & { maxBytes?: number } = {}): Promise<{ headers: http.IncomingHttpHeaders; data: Buffer }> {
+  const res = await openUrl(url, opts)
+  const enc = String(res.headers['content-encoding'] || '').toLowerCase()
+  const body: NodeJS.ReadableStream =
+    enc === 'gzip' || enc === 'x-gzip' ? res.pipe(zlib.createGunzip()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : res
+  const max = opts.maxBytes ?? 100 * 1024 * 1024
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of body) {
+    size += (chunk as Buffer).length
+    if (size > max) {
+      res.destroy()
+      throw new Error(`Response larger than ${max} bytes`)
+    }
+    chunks.push(chunk as Buffer)
+  }
+  return { headers: res.headers, data: Buffer.concat(chunks) }
+}
+
+function request(url: string, timeoutMs: number, headers: Record<string, string> = {}): Promise<http.IncomingMessage> {
   const parsed = new URL(url)
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return Promise.reject(new Error(`Unsupported protocol ${parsed.protocol}`))
   const guarded = !ssrfFilterDisabled(url)
@@ -117,7 +144,7 @@ function request(url: string, timeoutMs: number): Promise<http.IncomingMessage> 
   return new Promise((resolve, reject) => {
     const req = mod.get(
       parsed,
-      { headers: { 'User-Agent': 'audiobookshelf (+https://audiobookshelf.org)' }, timeout: timeoutMs, ...(guarded ? { lookup: guardedLookup } : {}) },
+      { headers: { 'User-Agent': 'audiobookshelf (+https://audiobookshelf.org)', ...headers }, timeout: timeoutMs, ...(guarded ? { lookup: guardedLookup } : {}) },
       resolve
     )
     req.on('timeout', () => req.destroy(new Error(`timeout of ${timeoutMs}ms exceeded`)))

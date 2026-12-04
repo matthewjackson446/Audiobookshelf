@@ -12,7 +12,8 @@ IMAGE=${ABS_IMAGE:-advplyr/audiobookshelf:2.38.0}
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 [ "${1:-}" = stop ] && exit 0
 
-docker run -d --name "$NAME" -p "$PORT:80" "$IMAGE" >/dev/null
+# feeds.shelf.test is the container itself, let past the SSRF filter: the podcast contract tests serve feeds there.
+docker run -d --name "$NAME" -p "$PORT:80" --add-host feeds.shelf.test:127.0.0.1 -e SSRF_REQUEST_FILTER_WHITELIST=feeds.shelf.test "$IMAGE" >/dev/null
 
 # Sine-tone audio, a few seconds per file: a series, a standalone book and a podcast.
 docker exec "$NAME" sh -c '

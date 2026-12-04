@@ -39,6 +39,12 @@ export async function entityRoutes(app: FastifyInstance, ctx: Ctx) {
       }
       // RSS feeds arrive in milestone 8; until then no item has one.
       if (include.includes('rssfeed')) json.rssFeed = null
+      if (item.media.kind === 'podcast' && include.includes('downloads')) {
+        const out = json as Record<string, unknown>
+        out.episodeDownloadsQueued = ctx.podcasts.getEpisodeDownloadsInQueue(item.row.id).map((d) => d.toJSONForClient())
+        const current = ctx.podcasts.currentDownload
+        if (current?.item.id === item.row.id) out.episodesDownloading = [current.toJSONForClient()]
+      }
       return json
     }
     return itemToOldJSON(item)

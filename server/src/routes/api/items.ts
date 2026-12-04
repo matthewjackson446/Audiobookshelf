@@ -165,6 +165,10 @@ export async function itemRoutes(app: FastifyInstance, ctx: Ctx) {
       if ('error' in result) return sendText(reply, 400, result.error)
       setCoverPath(item, result.cover)
     }
+    const autoDownloadChanged =
+      item.media.kind === 'podcast' &&
+      ((payload.autoDownloadEpisodes !== undefined && !!item.media.row.autoDownloadEpisodes !== payload.autoDownloadEpisodes) ||
+        (payload.autoDownloadSchedule !== undefined && item.media.row.autoDownloadSchedule !== payload.autoDownloadSchedule))
     if (item.media.kind === 'podcast' && payload.autoDownloadSchedule && !validateCron(payload.autoDownloadSchedule)) {
       return sendText(reply, 400, 'Invalid auto download schedule cron expression')
     }
@@ -173,7 +177,7 @@ export async function itemRoutes(app: FastifyInstance, ctx: Ctx) {
     checkRemoveAuthorsWithNoBooks(ctx, removedAuthors)
     const hasUpdates = changed || payload.url
     if (hasUpdates) afterMediaUpdate(item)
-    // Podcast auto-download schedules take effect with podcasts (milestone 6).
+    if (hasUpdates && autoDownloadChanged) ctx.podcasts.crons.checkUpdate(item.row.id)
     return { updated: hasUpdates, libraryItem: itemToOldJSON(loadItem(db, item.row.id)!) }
   })
 

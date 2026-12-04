@@ -25,3 +25,6 @@ ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_WRITES=1 npx vitest run test/contract/
 # ffmpeg ours borrows), on another fresh copy.
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_SCAN=1 npx vitest run test/contract/scan.contract.test.ts
+# Podcasts: feeds served in the container and here, episodes downloaded by both, on another fresh copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PODCASTS=1 npx vitest run test/contract/podcasts.contract.test.ts

@@ -55,7 +55,13 @@ allowed for in the contract tests, and listed here.
     as it scans (unsorted, with counts left at 0); ours is always rebuilt (see above).
   - **`cancel_scan`** is the one socket event in that we handle so far.
 - **Embed-metadata queue** (milestone 7): `GET /api/tasks?include=queue` gives `embedMetadata: []` until then.
-- **Podcast auto-download schedules** (milestone 6) are saved and validated but don't run yet.
+- **Podcasts** use upstream's own feed parser, episode matching (Fuse.js), OPML reader and writer and iTunes
+  client, copied as `src/vendor/abs/podcast`, with their HTTP going through our SSRF-guarded fetch. Where it differs:
+  - **Episode downloads run ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments and tags.
+  - **Auto-download schedules recover from an emptied cron.** Upstream leaves a schedule marked as running once
+    every podcast on it has been removed, so a podcast later put back on that schedule is never checked again.
+  - **Notifications for downloaded episodes** wait for notifications (milestone 8).
+  - **`GET /api/search/podcast`** asks iTunes, so the contract tests compare only its validation, not results.
 - **Item zips** are built by archiver with no compression, as upstream, so the same files in the same order; the
   bytes differ only in entry times.
 
@@ -194,7 +200,7 @@ allowed for in the contract tests, and listed here.
 - [x] `DELETE /api/libraries/:id` (contract)
 - [x] `GET /api/libraries/:id/items` (contract)
 - [x] `DELETE /api/libraries/:id/issues` (contract)
-- [ ] `GET /api/libraries/:id/episode-downloads`
+- [x] `GET /api/libraries/:id/episode-downloads` (contract)
 - [x] `GET /api/libraries/:id/series` (contract)
 - [x] `GET /api/libraries/:id/series/:seriesId` (contract)
 - [x] `GET /api/libraries/:id/collections` (contract)
@@ -210,10 +216,10 @@ allowed for in the contract tests, and listed here.
 - [ ] `GET /api/libraries/:id/matchall`
 - [x] `POST /api/libraries/:id/scan` (contract)
 - [x] `GET /api/libraries/:id/recent-episodes` (contract)
-- [ ] `GET /api/libraries/:id/opml`
+- [x] `GET /api/libraries/:id/opml` (contract)
 - [x] `POST /api/libraries/order` (contract)
 - [x] `POST /api/libraries/:id/remove-metadata` (contract)
-- [ ] `GET /api/libraries/:id/podcast-titles`
+- [x] `GET /api/libraries/:id/podcast-titles` (contract)
 - [x] `GET /api/libraries/:id/download` (contract)
 
 ## /api/logger-data
@@ -269,24 +275,24 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/playlists/collection/:collectionId` (contract)
 
 ## /api/podcasts
-- [ ] `POST /api/podcasts`
-- [ ] `POST /api/podcasts/feed`
-- [ ] `POST /api/podcasts/opml/parse`
-- [ ] `POST /api/podcasts/opml/create`
-- [ ] `GET /api/podcasts/:id/checknew`
-- [ ] `GET /api/podcasts/:id/downloads`
-- [ ] `GET /api/podcasts/:id/clear-queue`
-- [ ] `GET /api/podcasts/:id/search-episode`
-- [ ] `POST /api/podcasts/:id/download-episodes`
-- [ ] `POST /api/podcasts/:id/match-episodes`
-- [ ] `GET /api/podcasts/:id/episode/:episodeId`
-- [ ] `PATCH /api/podcasts/:id/episode/:episodeId`
-- [ ] `DELETE /api/podcasts/:id/episode/:episodeId`
+- [x] `POST /api/podcasts` (contract)
+- [x] `POST /api/podcasts/feed` (contract)
+- [x] `POST /api/podcasts/opml/parse` (contract)
+- [x] `POST /api/podcasts/opml/create` (contract)
+- [x] `GET /api/podcasts/:id/checknew` (contract)
+- [x] `GET /api/podcasts/:id/downloads` (contract)
+- [x] `GET /api/podcasts/:id/clear-queue` (contract)
+- [x] `GET /api/podcasts/:id/search-episode` (contract)
+- [x] `POST /api/podcasts/:id/download-episodes` (contract)
+- [x] `POST /api/podcasts/:id/match-episodes` (contract)
+- [x] `GET /api/podcasts/:id/episode/:episodeId` (contract)
+- [x] `PATCH /api/podcasts/:id/episode/:episodeId` (contract)
+- [x] `DELETE /api/podcasts/:id/episode/:episodeId` (contract)
 
 ## /api/search
 - [ ] `GET /api/search/covers`
 - [ ] `GET /api/search/books`
-- [ ] `GET /api/search/podcast`
+- [x] `GET /api/search/podcast` (contract)
 - [ ] `GET /api/search/authors`
 - [ ] `GET /api/search/chapters`
 - [ ] `GET /api/search/providers`

@@ -19,19 +19,26 @@ export function run(tool, args) {
   }
   let localOutput = null
   let remoteOutput = null
+  let keepRemote = false
   let mapped = args.map(toRemote)
+  // Input from stdin (a podcast episode download: -i pipe:0) is passed through.
+  const stdin = args.includes('pipe:0')
   if (tool === 'ffmpeg') {
-    // The last argument is the output file: written in the container, then copied out.
+    // The last argument is the output file: written in the container, then copied out. A downloaded episode is
+    // also kept at its mapped path there, for ffprobe to read next.
     localOutput = args[args.length - 1]
-    remoteOutput = `/tmp/shim-${randomBytes(6).toString('hex')}${path.extname(localOutput)}`
+    const mappedOutput = mapped[mapped.length - 1]
+    keepRemote = stdin && mappedOutput !== localOutput
+    remoteOutput = keepRemote ? mappedOutput : `/tmp/shim-${randomBytes(6).toString('hex')}${path.extname(localOutput)}`
+    if (keepRemote) spawnSync('docker', ['exec', container, 'mkdir', '-p', path.posix.dirname(remoteOutput)], { stdio: 'ignore', env })
     mapped = [...mapped.slice(0, -1), remoteOutput]
   }
-  const r = spawnSync('docker', ['exec', container, tool, ...mapped], { stdio: ['ignore', 'inherit', 'inherit'], env })
+  const r = spawnSync('docker', ['exec', ...(stdin ? ['-i'] : []), container, tool, ...mapped], { stdio: [stdin ? 'inherit' : 'ignore', 'inherit', 'inherit'], env })
   if (r.status !== 0) process.exit(r.status ?? 1)
   if (localOutput) {
     fs.mkdirSync(path.dirname(localOutput), { recursive: true })
     const cp = spawnSync('docker', ['cp', `${container}:${remoteOutput}`, localOutput], { stdio: 'ignore', env })
-    spawnSync('docker', ['exec', container, 'rm', '-f', remoteOutput], { stdio: 'ignore', env })
+    if (!keepRemote) spawnSync('docker', ['exec', container, 'rm', '-f', remoteOutput], { stdio: 'ignore', env })
     if (cp.status !== 0) process.exit(cp.status ?? 1)
   }
   process.exit(0)

@@ -10,6 +10,8 @@ import type { Db } from './db/index.js'
 import { PlaybackManager } from './playback/manager.js'
 import { Scanner, configureScanRuntime } from './scanner/libraryScanner.js'
 import { TaskManager } from './scanner/tasks.js'
+import { PodcastManager } from './podcasts/manager.js'
+import { configurePodcastRuntime } from './podcasts/abs.js'
 import { FolderWatcher, LibraryScanCrons } from './scanner/watcher.js'
 import { apiRoutes } from './routes/api/index.js'
 import { hlsRoutes, publicRoutes } from './routes/playback.js'
@@ -78,6 +80,9 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   sockets.cancelScan = (id) => ctx.scanner.setCancelLibraryScan(id)
   configureScanRuntime(ctx)
   ctx.libraryCrons.init()
+  ctx.podcasts = new PodcastManager(ctx)
+  configurePodcastRuntime(ctx)
+  ctx.podcasts.crons.init()
   if (settings().scannerDisableWatcher) {
     app.log.info('[Server] Watcher is disabled')
     ctx.watcher.disabled = true
@@ -104,6 +109,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     clearInterval(staleTimer)
     ctx.watcher.close()
     ctx.libraryCrons.close()
+    ctx.podcasts.close()
     await playback.shutdown()
     await sockets.close()
   })

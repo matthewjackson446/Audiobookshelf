@@ -7,7 +7,7 @@ import type { SocketHub } from '../socket.js'
 export interface TaskString {
   text: string
   key?: string
-  subs?: string[]
+  subs?: (string | number)[]
 }
 
 /** A background job the clients show in their task list: library scans, watcher scans, and later downloads. */
@@ -17,13 +17,13 @@ export class Task {
   data: Record<string, unknown> = {}
   title: string | null = null
   titleKey: string | null = null
-  titleSubs: string[] | null = null
+  titleSubs: (string | number)[] | null = null
   description: string | null = null
   descriptionKey: string | null = null
-  descriptionSubs: string[] | null = null
+  descriptionSubs: (string | number)[] | null = null
   error: string | null = null
   errorKey: string | null = null
-  errorSubs: string[] | null = null
+  errorSubs: (string | number)[] | null = null
   showSuccess = false
   isFailed = false
   isFinished = false
@@ -111,6 +111,15 @@ export class TaskManager {
     const task = new Task()
     task.setData(action, title, description, showSuccess, data)
     this.addTask(task)
+    return task
+  }
+
+  /** A task that failed before it started: shown to clients, never listed. */
+  createAndEmitFailedTask(action: string, title: TaskString, description: TaskString | null, error: TaskString) {
+    const task = new Task()
+    task.setData(action, title, description, false)
+    task.setFailed(error)
+    this.sockets.emitter('task_started', task.toJSON())
     return task
   }
 }
