@@ -13,6 +13,8 @@ export const useAuth = defineStore('auth', () => {
   const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
   const user = ref<User | null>(null)
   const serverVersion = ref<string | null>(null)
+  /** The server sorts titles without "The", "A" etc. (a server setting). */
+  const sortingIgnorePrefix = ref(false)
   const libraries = ref<Library[]>([])
   const currentLibraryId = ref<string | null>(localStorage.getItem(LIBRARY_KEY))
   /** Signed in from the saved copy because the server was unreachable. */
@@ -80,6 +82,7 @@ export const useAuth = defineStore('auth', () => {
 
   async function login(username: string, password: string) {
     const res = await abs.login(username, password)
+    sortingIgnorePrefix.value = !!res.serverSettings?.sortingIgnorePrefix
     await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
   }
 
@@ -94,7 +97,8 @@ export const useAuth = defineStore('auth', () => {
     if (!token.value) return false
     try {
       const res = await abs.authorize()
-      await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
+      sortingIgnorePrefix.value = !!res.serverSettings?.sortingIgnorePrefix
+    await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
       return true
     } catch (e) {
       // Server unreachable (not a rejected token): carry on offline with the saved copy.
@@ -129,6 +133,7 @@ export const useAuth = defineStore('auth', () => {
     token,
     user,
     serverVersion,
+    sortingIgnorePrefix,
     libraries,
     currentLibrary,
     currentLibraryId,

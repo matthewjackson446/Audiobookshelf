@@ -45,7 +45,7 @@ export interface AuthorDetail extends Author {
 export interface LoginResponse {
   user: User
   userDefaultLibraryId?: string
-  serverSettings?: { version?: string }
+  serverSettings?: { version?: string; sortingIgnorePrefix?: boolean }
 }
 
 export interface Library {
@@ -99,7 +99,10 @@ export interface RecentEpisode extends PodcastEpisode {
 export interface BookMetadata {
   title: string
   subtitle?: string | null
+  /** The title without a leading "The", "A" etc., which the server sorts by when set to. */
+  titleIgnorePrefix?: string
   authorName?: string
+  authorNameLF?: string
   authors?: { id: string; name: string }[]
   narratorName?: string
   narrators?: string[]
@@ -164,7 +167,7 @@ export type Shelf = { id: string; label: string } & (
   | { type: 'book' | 'podcast' | 'episode'; entities: LibraryItem[] }
   | { type: 'series'; entities: Series[] }
   | { type: 'authors'; entities: Author[] }
-  | { type: 'narrators'; entities: unknown[] }
+  | { type: 'narrators'; entities: Narrator[] }
 )
 
 export interface AudioTrack {
@@ -198,6 +201,13 @@ export interface Playlist {
   name: string
   description?: string | null
   items: PlaylistItem[]
+}
+
+/** A narrator as the server lists them: there are no narrator records, only names on books. */
+export interface Narrator {
+  id?: string
+  name: string
+  numBooks: number
 }
 
 export interface FilterData {

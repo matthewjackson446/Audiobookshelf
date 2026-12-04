@@ -47,6 +47,7 @@ const libraryLinks = (lib: { id: string; mediaType: 'book' | 'podcast' }) => {
         l('Books', 'books', 'library'),
         l('Series', 'series', 'series-list', ['series']),
         { ...l('Authors', 'authors', 'authors'), active: isActive(['authors'], lib.id) || (route.name === 'author' && lib.id === libId.value) },
+        l('Narrators', 'mic', 'narrators'),
         l('Collections', 'collection', 'collections', ['collection']),
         l('Playlists', 'playlist', 'playlists', ['playlist'])
       ]

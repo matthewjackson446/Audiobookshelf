@@ -7,6 +7,7 @@ import { online } from '@/lib/network'
 import { useAuth } from '@/stores/auth'
 import ContinueTile from '@/components/ContinueTile.vue'
 import AuthorCard from '@/components/AuthorCard.vue'
+import NarratorCard from '@/components/NarratorCard.vue'
 import ItemCard from '@/components/ItemCard.vue'
 import SeriesCard from '@/components/SeriesCard.vue'
 import Icon from '@/components/Icon.vue'
@@ -26,8 +27,7 @@ watch(
     error.value = null
     offline.value = false
     try {
-      // Narrator shelves have no page to link to yet.
-      shelves.value = (await abs.personalized(id)).filter((s) => s.type !== 'narrators' && s.entities.length)
+      shelves.value = (await abs.personalized(id)).filter((s) => s.entities.length)
     } catch (e) {
       if (isNetworkError(e)) offline.value = true
       else error.value = e instanceof Error ? e.message : String(e)
@@ -97,7 +97,10 @@ const greeting = computed(() => {
         <template v-else-if="shelf.type === 'authors'">
           <AuthorCard v-for="author in shelf.entities" :key="author.id" :author="author" class="shelf-cell" />
         </template>
-        <template v-else-if="shelf.type !== 'narrators'">
+        <template v-else-if="shelf.type === 'narrators'">
+          <NarratorCard v-for="n in shelf.entities" :key="n.name" :narrator="n" :library-id="auth.currentLibrary!.id" class="shelf-cell" />
+        </template>
+        <template v-else>
           <ItemCard v-for="item in shelf.entities.slice(0, 16)" :key="item.id + (item.recentEpisode?.id ?? '')" :item="item" class="shelf-cell" />
         </template>
       </div>

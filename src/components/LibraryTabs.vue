@@ -13,7 +13,7 @@ const tabs = computed(() => {
   const t = (label: string, name: string, also: string[] = []) => ({ label, to: { name, params: p }, active: [name, ...also].includes(String(route.name)) })
   return isPodcast.value
     ? [t('Podcasts', 'library'), t('Latest', 'latest'), t('Playlists', 'playlists', ['playlist'])]
-    : [t('Books', 'library'), t('Series', 'series-list', ['series']), t('Authors', 'authors'), t('Collections', 'collections', ['collection']), t('Playlists', 'playlists', ['playlist'])]
+    : [t('Books', 'library'), t('Series', 'series-list', ['series']), t('Authors', 'authors'), t('Narrators', 'narrators'), t('Collections', 'collections', ['collection']), t('Playlists', 'playlists', ['playlist'])]
 })
 </script>
 

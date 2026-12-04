@@ -70,3 +70,47 @@ test('links to the Windows and Android apps from the latest release', async ({ p
   await expect(apps.getByRole('link', { name: 'Download installer' })).toHaveAttribute('href', 'https://github.com/example/shelf/releases/latest/download/Shelf-windows-installer.exe')
   await expect(apps).toContainText('http://localhost:4173')
 })
+
+test('narrators page opens the library filtered by narrator', async ({ page }) => {
+  await page.goto(`/library/${abs.bookLibraryId}/narrators`)
+  await expect(page.getByRole('heading', { name: 'Narrators' })).toBeVisible()
+  await page.locator('main').getByRole('link', { name: /Nora Reader/ }).click()
+  await expect(page).toHaveURL(/filter=narrators/)
+  await expect(card(page, 'The First Lantern')).toBeVisible()
+  await expect(card(page, 'Quiet Rivers')).toHaveCount(0)
+})
+
+test('A–Z index jumps through a big library without loading all of it', async ({ page }) => {
+  // A made-up library of 608 books: ten starting with a number, then 23 for each letter.
+  const titles = [
+    ...Array.from({ length: 10 }, (_, i) => `${i} Things`),
+    ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].flatMap((l) => Array.from({ length: 23 }, (_, j) => `${l}ook ${String(j + 1).padStart(2, '0')}`))
+  ]
+  const books = titles.map((title, i) => ({
+    id: `fake-${i}`,
+    libraryId: abs.bookLibraryId,
+    mediaType: 'book',
+    media: { metadata: { title, authorName: 'Some Author' }, duration: 3600 }
+  }))
+  const pagesAsked = new Set<string>()
+  await page.route(/\/api\/libraries\/[^/]+\/items\?/, (route) => {
+    const q = new URL(route.request().url()).searchParams
+    const limit = Number(q.get('limit'))
+    const p = Number(q.get('page'))
+    pagesAsked.add(String(p))
+    return route.fulfill({ json: { results: books.slice(p * limit, (p + 1) * limit), total: books.length, limit, page: p } })
+  })
+
+  await page.goto(`/library/${abs.bookLibraryId}`)
+  await expect(card(page, '0 Things')).toBeVisible()
+  const index = page.getByRole('navigation', { name: 'Jump to letter' })
+
+  await index.getByRole('button', { name: 'Jump to M' }).click()
+  await expect(card(page, 'Mook 01')).toBeInViewport()
+  await index.getByRole('button', { name: 'Jump to C' }).click()
+  await expect(card(page, 'Cook 01')).toBeInViewport()
+  await index.getByRole('button', { name: 'Jump to numbers' }).click()
+  await expect(card(page, '0 Things')).toBeInViewport()
+  // 13 pages in all; the jumps and the rows on screen need only some of them.
+  expect(pagesAsked.size).toBeLessThan(13)
+})
