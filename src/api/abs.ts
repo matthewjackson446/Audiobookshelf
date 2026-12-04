@@ -9,6 +9,7 @@ import type {
   LibraryItem,
   ListeningStats,
   LoginResponse,
+  Narrator,
   Paged,
   PlaybackSession,
   Playlist,
@@ -65,6 +66,8 @@ export const abs = {
     get<Paged<LibraryItem>>(
       `/api/libraries/${libraryId}/items?filter=series.${encodeURIComponent(b64(seriesId))}&sort=item.media.metadata.series.sequence&minified=1&include=progress&limit=200`
     ),
+
+  narrators: (libraryId: string) => get<{ narrators: Narrator[] }>(`/api/libraries/${libraryId}/narrators`).then((r) => r.narrators),
 
   authors: (libraryId: string) => get<{ authors: Author[] }>(`/api/libraries/${libraryId}/authors`).then((r) => r.authors),
 

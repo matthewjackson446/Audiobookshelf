@@ -44,7 +44,8 @@ watch(
 const meta = computed(() => item.value?.media.metadata)
 const cover = computed(() => (item.value ? abs.coverUrl(item.value, 800) : null))
 const authorText = computed(() => meta.value?.authorName || meta.value?.author || '')
-const narrators = computed(() => meta.value?.narrators?.join(', ') || meta.value?.narratorName || '')
+const narratorList = computed(() => (meta.value?.narrators?.length ? meta.value.narrators : (meta.value?.narratorName ?? '').split(', ').filter(Boolean)))
+const narrators = computed(() => narratorList.value.join(', '))
 // Live progress (or progress saved offline), falling back to what came with the item.
 const progress = computed(() => (item.value ? (pending.latest(item.value.id) ?? item.value.userMediaProgress) : null))
 const percent = computed(() => {
@@ -244,7 +245,7 @@ async function toggleFinished() {
               </template>
               <template v-else>{{ authorText }}</template>
             </span>
-            <template v-if="narrators"><span class="md:hidden"><br /></span><span class="hidden md:inline"> · </span>Narrated by <span class="text-ink-300 md:font-semibold md:text-ink-100">{{ narrators }}</span></template>
+            <template v-if="narrators"><span class="md:hidden"><br /></span><span class="hidden md:inline"> · </span>Narrated by <span class="text-ink-300 md:font-semibold md:text-ink-100"><template v-for="(n, i) in narratorList" :key="n"><RouterLink :to="{ name: 'library', params: { libraryId: item!.libraryId }, query: { filter: `narrators:${n}` } }" class="hover:underline">{{ n }}</RouterLink><template v-if="i < narratorList.length - 1">, </template></template></span></template>
           </p>
           <ul class="hidden flex-wrap gap-x-4 gap-y-1 text-xs text-ink-300 md:flex">
             <li v-for="f in facts" :key="f.text" class="flex items-center gap-1.5"><Icon :name="f.icon" class="h-3.5 w-3.5 text-ink-500" />{{ f.text }}</li>

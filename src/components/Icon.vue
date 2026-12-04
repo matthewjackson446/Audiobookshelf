@@ -15,6 +15,7 @@ const PATHS = {
   books: { d: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-.8 2.6 15.6-3.5.8z', fill: false },
   series: { d: 'M4 7h12v13H4zM8 4h12v13', fill: false },
   authors: { d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', fill: false },
+  mic: { d: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8', fill: false },
   search: { d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', fill: false },
   moon: { d: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z', fill: false },
   bookmark: { d: 'M6 3h12v18l-6-4-6 4z', fill: false },

@@ -10,6 +10,7 @@ export const router = createRouter({
     { path: '/library/:libraryId/series', name: 'series-list', component: () => import('./views/SeriesListView.vue'), props: true },
     { path: '/library/:libraryId/series/:seriesId', name: 'series', component: () => import('./views/SeriesView.vue'), props: true },
     { path: '/library/:libraryId/authors', name: 'authors', component: () => import('./views/AuthorsView.vue'), props: true },
+    { path: '/library/:libraryId/narrators', name: 'narrators', component: () => import('./views/NarratorsView.vue'), props: true },
     { path: '/library/:libraryId/latest', name: 'latest', component: () => import('./views/LatestView.vue'), props: true },
     { path: '/library/:libraryId/collections', name: 'collections', component: () => import('./views/CollectionsView.vue'), props: (r) => ({ libraryId: r.params.libraryId, kind: 'collections' }) },
     { path: '/library/:libraryId/collections/:id', name: 'collection', component: () => import('./views/CollectionView.vue'), props: (r) => ({ ...r.params, kind: 'collection' }) },
