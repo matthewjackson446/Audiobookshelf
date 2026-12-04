@@ -19,14 +19,14 @@ const count = computed(() => props.series.books?.length ?? 0)
           :src="src"
           alt=""
           loading="lazy"
-          class="absolute top-0 h-[85%] w-[85%] rounded-lg object-cover shadow-lg shadow-black/40 transition-transform group-hover:-translate-y-1"
+          class="absolute top-0 h-[85%] w-[85%] rounded-md object-cover shadow-md shadow-black/40 transition-transform group-hover:-translate-y-1"
           :style="{ left: `${(covers.length - 1 - i) * 7.5}%`, top: `${(covers.length - 1 - i) * 7.5}%`, zIndex: i }"
         />
       </template>
-      <div v-else class="flex h-full items-center justify-center rounded-lg bg-ink-800 p-3 text-center text-sm text-ink-300">{{ series.name }}</div>
+      <div v-else class="flex h-full items-center justify-center rounded-md bg-ink-800 p-3 text-center text-sm text-ink-300">{{ series.name }}</div>
     </div>
     <div class="min-w-0">
-      <p class="truncate text-sm font-medium group-hover:text-accent">{{ series.name }}</p>
+      <p class="truncate text-[13px] font-semibold group-hover:underline">{{ series.name }}</p>
       <p class="text-xs text-ink-500">{{ count }} {{ count === 1 ? 'book' : 'books' }}</p>
     </div>
   </RouterLink>

@@ -38,7 +38,7 @@ watch(
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <form class="md:hidden" @submit.prevent="submit">
       <input v-model="input" type="search" enterkeyhint="search" :placeholder="`Search ${auth.currentLibrary?.name ?? ''}`" class="w-full rounded-lg bg-ink-800 px-4 py-3 outline-none placeholder:text-ink-500 focus:ring-2 focus:ring-accent/60" />
     </form>
@@ -47,7 +47,7 @@ watch(
       <p v-if="loading" class="text-ink-500">Searching…</p>
       <p v-else-if="!results.length" class="text-ink-500">No matches.</p>
     </template>
-    <div class="grid grid-cols-3 gap-4 sm:grid-cols-4 sm:gap-5 lg:grid-cols-6">
+    <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
       <ItemCard v-for="item in results" :key="item.id" :item="item" />
     </div>
   </div>

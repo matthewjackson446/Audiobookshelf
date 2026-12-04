@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts">
 // Small inline icon set (24×24, stroke icons unless marked filled).
 const PATHS = {
   play: { d: 'M7 4.5v15l13-7.5z', fill: true },
@@ -37,10 +37,32 @@ const PATHS = {
   volumeLow: { d: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6', fill: false },
   muted: { d: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6', fill: false },
   filter: { d: 'M3 5h18l-7 8v6l-4 2v-8z', fill: false },
+  chevronLeft: { d: 'm15 18-6-6 6-6', fill: false },
+  chevronRight: { d: 'm9 18 6-6-6-6', fill: false },
+  more: { d: 'M12 12h.01M19 12h.01M5 12h.01', fill: false },
+  listPlus: { d: 'M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6', fill: false },
+  folderPlus: { d: 'M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z', fill: false },
+  circleCheck: { d: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 12l2 2 4-4', fill: false },
+  gauge: { d: 'm12 14 4-4M3.34 19a10 10 0 1 1 17.32 0', fill: false },
+  playing: { d: 'M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3', fill: false },
+  grid: { d: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z', fill: false },
+  rows: { d: 'M3 5h18M3 12h18M3 19h18', fill: false },
+  bookmarkPlus: { d: 'M6 3h12v18l-6-4-6 4zM12 7v6M9 10h6', fill: false },
+  sort: { d: 'M3 6h18M6 12h12M10 18h4', fill: false },
+  clock: { d: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2', fill: false },
+  calendar: { d: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18', fill: false },
+  chapters: { d: 'M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1', fill: false },
+  building: { d: 'M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18zM6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4', fill: false },
+  globe: { d: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z', fill: false },
+  logout: { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', fill: false },
   spinner: { d: 'M12 3a9 9 0 1 0 9 9', fill: false }
 } as const
 
-defineProps<{ name: keyof typeof PATHS }>()
+export type IconName = keyof typeof PATHS
+</script>
+
+<script setup lang="ts">
+defineProps<{ name: IconName }>()
 </script>
 
 <template>

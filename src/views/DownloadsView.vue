@@ -48,9 +48,9 @@ const isPlaying = (itemId: string, episodeId: string | null) =>
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="space-y-2">
-      <h1 class="text-3xl font-semibold">Downloads</h1>
+      <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">Downloads</h1>
       <p class="text-sm text-ink-500">
         Saved on this device, so they play (or read) without a connection. Progress syncs when you're back online.
         <template v-if="downloads.usage"> · {{ formatBytes(downloads.usage.used) }} used of {{ formatBytes(downloads.usage.quota) }} available</template>
@@ -72,7 +72,7 @@ const isPlaying = (itemId: string, episodeId: string | null) =>
       <Icon name="download" class="mx-auto mb-3 h-8 w-8" />
       Nothing downloaded yet. Use the download button on a book, ebook or episode to keep it on this device.
     </div>
-    <ul v-else class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60" data-testid="downloads">
+    <ul v-else class="divide-y divide-ink-800/70" data-testid="downloads">
       <li v-for="d in downloads.list" :key="d.key" class="flex items-center gap-3 p-3">
         <RouterLink v-if="d.kind === 'ebook'" :to="{ name: 'reader', params: { id: d.itemId } }" class="group relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-ink-800" :aria-label="`Read ${d.title}`">
           <img v-if="covers[d.key]" :src="covers[d.key]" alt="" class="h-full w-full object-cover" />

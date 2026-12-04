@@ -3,13 +3,16 @@ import { computed } from 'vue'
 import { abs } from '@/api/abs'
 import { dragWindow, hideWindow, setMini } from '@/lib/native'
 import { usePlayer } from '@/stores/player'
+import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
+import SkipIcon from './SkipIcon.vue'
 import VolumeControl from './VolumeControl.vue'
 
 // The Windows app's mini player: the whole small, borderless, always-on-top window is this.
 // Drag anywhere that isn't a control to move it.
 const player = usePlayer()
+const { settings } = useSettings()
 const s = computed(() => player.session)
 const resume = computed(() => (!s.value ? player.resumeItem : null))
 const cover = computed(() => (s.value ? abs.coverUrl(s.value.libraryItem, 200) : resume.value ? abs.coverUrl(resume.value, 200) : null))
@@ -49,7 +52,7 @@ function onMouseDown(e: MouseEvent) {
       <div class="flex items-center">
         <div class="flex flex-1 items-center gap-3">
           <button class="text-ink-300 hover:text-ink-100 disabled:opacity-30" :disabled="!s" aria-label="Skip back" title="Skip back" @click="player.skipBack()">
-            <Icon name="back" class="h-5 w-5" />
+            <SkipIcon :seconds="settings.skipBack" class="h-5.5 w-5.5" />
           </button>
           <button
             class="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-ink-950 hover:bg-accent-strong disabled:opacity-30"
@@ -60,7 +63,7 @@ function onMouseDown(e: MouseEvent) {
             <Icon :name="player.playing ? 'pause' : 'play'" class="h-4 w-4" :class="{ 'ml-0.5': !player.playing }" />
           </button>
           <button class="text-ink-300 hover:text-ink-100 disabled:opacity-30" :disabled="!s" aria-label="Skip forward" title="Skip forward" @click="player.skipForward()">
-            <Icon name="forward" class="h-5 w-5" />
+            <SkipIcon :seconds="settings.skipForward" forward class="h-5.5 w-5.5" />
           </button>
         </div>
         <VolumeControl />

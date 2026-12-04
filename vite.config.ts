@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
           ]
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
           // hls.js (transcoded streams) and the ebook readers are only needed sometimes; fetch them on demand instead of precaching.
           globIgnores: ['**/hls-*.js', '**/EpubReader-*.js', '**/PdfReader-*.js'],
           // Never answer server requests with the app shell.

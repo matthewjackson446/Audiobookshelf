@@ -37,15 +37,15 @@ watch(
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="space-y-4">
-      <h1 class="text-3xl font-semibold">Latest episodes</h1>
+      <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">Latest episodes</h1>
       <LibraryTabs :library-id="libraryId" />
       <p class="text-sm text-ink-500">Unplayed episodes from all your podcasts, newest first.</p>
     </header>
     <p v-if="loading" class="text-ink-500">Loading…</p>
     <p v-else-if="!shown.length" class="text-ink-500">You're all caught up.</p>
-    <ul v-else class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60">
+    <ul v-else class="divide-y divide-ink-800/70">
       <EpisodeRow v-for="e in shown" :key="e.id" :item="asItem(e)" :episode="e" show-podcast />
     </ul>
   </div>

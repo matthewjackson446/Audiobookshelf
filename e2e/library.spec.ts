@@ -24,7 +24,7 @@ test('series page lists books in reading order', async ({ page }) => {
 test('filters by narrator and genre, kept in the address', async ({ page }) => {
   await page.goto(`/library/${abs.bookLibraryId}`)
   await expect(card(page, 'Quiet Rivers')).toBeVisible()
-  await page.getByLabel('Filter').selectOption({ label: 'Nora Reader' })
+  await page.getByLabel('Narrator').selectOption({ label: 'Nora Reader' })
   await expect(page).toHaveURL(/filter=narrators/)
   await expect(card(page, 'The Second Lantern')).toBeVisible()
   await expect(card(page, 'Quiet Rivers')).toHaveCount(0)
@@ -32,7 +32,7 @@ test('filters by narrator and genre, kept in the address', async ({ page }) => {
   await expect(card(page, 'The First Lantern')).toBeVisible()
   await expect(card(page, 'A Standalone Tale')).toHaveCount(0)
 
-  await page.getByLabel('Filter').selectOption({ label: 'Nature' })
+  await page.getByLabel('Genre').selectOption({ label: 'Nature' })
   await expect(card(page, 'Quiet Rivers')).toBeVisible()
   await expect(card(page, 'The First Lantern')).toHaveCount(0)
 })

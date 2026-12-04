@@ -22,7 +22,7 @@ const initials = computed(() =>
       <div v-else class="flex h-full items-center justify-center text-2xl font-semibold text-ink-500">{{ initials }}</div>
     </div>
     <div class="w-full min-w-0">
-      <p class="truncate text-sm font-medium group-hover:text-accent">{{ author.name }}</p>
+      <p class="truncate text-[13px] font-semibold group-hover:underline">{{ author.name }}</p>
       <p v-if="author.numBooks" class="text-xs text-ink-500">{{ author.numBooks }} {{ author.numBooks === 1 ? 'book' : 'books' }}</p>
     </div>
   </RouterLink>

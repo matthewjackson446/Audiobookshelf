@@ -41,24 +41,24 @@ const label = computed(() =>
     :aria-label="label"
     :class="
       compact
-        ? 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-ink-800'
+        ? 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-ink-100'
         : 'flex items-center gap-2 rounded-full border border-ink-700 px-4 py-3 text-sm text-ink-300 hover:border-ink-500 hover:text-ink-100'
     "
     @click.prevent.stop="click"
   >
     <template v-if="active">
-      <svg viewBox="0 0 36 36" class="h-5 w-5 -rotate-90">
+      <svg viewBox="0 0 36 36" class="h-4.5 w-4.5 -rotate-90">
         <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="4" class="text-ink-700" />
         <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="4" class="text-accent" :stroke-dasharray="`${percent * 0.94} 100`" />
       </svg>
       <span v-if="!compact" class="tabular-nums">{{ percent }}%</span>
     </template>
     <template v-else-if="done">
-      <Icon name="check" class="h-5 w-5 text-accent" />
+      <Icon name="check" class="h-4.5 w-4.5 text-accent" />
       <span v-if="!compact">{{ ebook ? 'Ebook downloaded' : 'Downloaded' }}</span>
     </template>
     <template v-else>
-      <Icon name="download" class="h-5 w-5" :class="{ 'text-red-300': error }" />
+      <Icon name="download" class="h-4.5 w-4.5" :class="{ 'text-red-300': error }" />
       <span v-if="!compact">{{ error ? 'Download failed · retry' : ebook ? 'Download ebook' : 'Download' }}</span>
     </template>
   </button>

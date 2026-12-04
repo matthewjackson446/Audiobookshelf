@@ -17,13 +17,13 @@ const covers = computed(() => props.items.map((b) => abs.coverUrl(b, 300)).filte
         :src="src"
         alt=""
         loading="lazy"
-        class="absolute h-[85%] w-[85%] rounded-lg object-cover shadow-lg shadow-black/40 transition-transform group-hover:-translate-y-1"
+        class="absolute h-[85%] w-[85%] rounded-md object-cover shadow-md shadow-black/40 transition-transform group-hover:-translate-y-1"
         :style="{ left: `${(covers.length - 1 - i) * 7.5}%`, top: `${(covers.length - 1 - i) * 7.5}%`, zIndex: i }"
       />
-      <div v-if="!covers.length" class="flex h-full items-center justify-center rounded-lg bg-ink-800 p-3 text-center text-sm text-ink-300">{{ name }}</div>
+      <div v-if="!covers.length" class="flex h-full items-center justify-center rounded-md bg-ink-800 p-3 text-center text-sm text-ink-300">{{ name }}</div>
     </div>
     <div class="min-w-0">
-      <p class="truncate text-sm font-medium group-hover:text-accent">{{ name }}</p>
+      <p class="truncate text-[13px] font-semibold group-hover:underline">{{ name }}</p>
       <p class="text-xs text-ink-500">{{ count }} {{ count === 1 ? noun : noun + 's' }}</p>
     </div>
   </RouterLink>

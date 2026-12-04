@@ -18,19 +18,18 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <nav class="-mx-5 flex gap-1 overflow-x-auto px-5 text-sm sm:mx-0 sm:px-0">
-    <div class="flex gap-1 rounded-lg bg-ink-900 p-1">
-      <RouterLink v-for="t in tabs" :key="t.label" :to="t.to" class="tab" :class="{ 'tab-active': t.active }">{{ t.label }}</RouterLink>
-    </div>
+  <!-- Phones only: on larger screens the sidebar has these links. -->
+  <nav class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:hidden" aria-label="Library sections">
+    <RouterLink v-for="t in tabs" :key="t.label" :to="t.to" class="tab" :class="{ 'tab-active': t.active }">{{ t.label }}</RouterLink>
   </nav>
 </template>
 
 <style scoped>
 @reference '../styles.css';
 .tab {
-  @apply rounded-md px-3 py-1.5 whitespace-nowrap text-ink-300 transition-colors hover:text-ink-100;
+  @apply shrink-0 rounded-full bg-ink-800 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-ink-300 transition-colors hover:text-ink-100;
 }
 .tab-active {
-  @apply bg-ink-700 text-ink-100;
+  @apply bg-ink-100 text-ink-950 hover:text-ink-950;
 }
 </style>
