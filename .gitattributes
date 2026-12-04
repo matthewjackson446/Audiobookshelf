@@ -1,0 +1,4 @@
+# The design file and its cover art are for designing, not for the app: keep them out of the
+# source snapshots that deploy/unraid/deploy.sh sends to the server (git archive).
+Shelf.pen export-ignore
+generated*.png export-ignore
