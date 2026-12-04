@@ -2,8 +2,9 @@
 
 An Audiobookshelf-compatible server written in TypeScript: same API as the official server (v2.38.0), so Shelf and
 the official apps work against it, with a better scanner, metadata, admin and operations on top.
-Early days: see [PLAN.md](PLAN.md) for the plan and milestones, and [docs/api-parity.md](docs/api-parity.md) for
-which routes are done.
+Early days: signing in and browsing (libraries, items, home shelves, filters, series, authors, search, collections,
+playlists, covers) work; playback is next. See [PLAN.md](PLAN.md) for the plan and milestones, and
+[docs/api-parity.md](docs/api-parity.md) for which routes are done and where it deliberately differs.
 
 ```sh
 cd server
@@ -23,7 +24,8 @@ node dist/index.js import /path/to/config/absdatabase.sqlite -c /path/to/shelf/c
 
 Users, passwords, progress, bookmarks, collections, playlists, sessions and settings all come across, and so does
 the token secret: apps that were signed in to the official server stay signed in. Point `METADATA_PATH` at the
-official server's metadata folder so covers and author images are found. The import refuses to overwrite a
+official server's metadata folder so covers and author images are found; resized copies are cached under
+`metadata/cache`. The import refuses to overwrite a
 database that already has users unless you add `--force`.
 
 Configuration uses the official server's variables and flags: `PORT`, `HOST`, `CONFIG_PATH` (`-c`),

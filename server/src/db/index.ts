@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
+import { registerSqlFunctions } from './sqlFunctions.js'
 
 export type Db = Database.Database
 
@@ -14,6 +15,7 @@ export function openDatabase(file: string, dir = migrationsDir): Db {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.pragma('busy_timeout = 5000')
+  registerSqlFunctions(db)
   migrate(db, dir)
   return db
 }

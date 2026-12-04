@@ -1,3 +1,4 @@
+import { sanitizeHtml } from '../vendor/abs.js'
 import path from 'node:path'
 import type { Db } from './index.js'
 import { parseJson, toDbDate } from './values.js'
@@ -157,9 +158,8 @@ export function serverSettingsForBrowser(settings: ServerSettings) {
 
 /** The login page's form data, as /status reports it. */
 export function authFormData(settings: ServerSettings) {
-  // Upstream runs the message through its HTML sanitiser here, which turns null into ''. The message is only
-  // settable by admins; full sanitising arrives with the settings routes (milestone 4).
-  const data: Record<string, unknown> = { authLoginCustomMessage: settings.authLoginCustomMessage ?? '' }
+  // Upstream runs the message through its HTML sanitiser here (which also turns null into '').
+  const data: Record<string, unknown> = { authLoginCustomMessage: sanitizeHtml(settings.authLoginCustomMessage ?? '') }
   if (settings.authActiveAuthMethods.includes('openid')) {
     data.authOpenIDButtonText = settings.authOpenIDButtonText
     data.authOpenIDAutoLaunch = settings.authOpenIDAutoLaunch

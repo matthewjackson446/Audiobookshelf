@@ -69,7 +69,8 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    limiting, socket.io `auth`/`init`. Contract tests against a live official server. *(done; OpenID moves to 8)*
 2. **Browse (read-only).** Libraries, items, the personalised shelves, filters/sorts/pagination (the hard part:
    upstream's `libraryItemsBookFilters` and friends), series, authors, narrators, genres, tags, search,
-   collections and playlists (read), covers (with resizing and cache). Shelf runs fully against it for browsing.
+   collections and playlists (read), covers (with resizing and cache). Shelf runs fully against it for browsing. *(done: 23 GET routes, 461 contract checks against the
+   official server; deliberate differences are listed in the parity checklist)*
 3. **Playback and progress.** `/api/items/:id/play`, sessions, direct play with range requests, HLS transcoding
    via ffmpeg, progress and bookmarks, session sync (including offline sessions from the apps), listening stats,
    live socket events. The official Android app works end to end.
@@ -93,7 +94,9 @@ server/
     index.ts          entry: config, db, http, socket
     config.ts         env + CLI
     app.ts            Fastify instance and route registration
-    db/               Drizzle schema, migrations, importer from upstream
+    db/               migrations (upstream's schema), SQL functions, importer from upstream
+    models/           row loading and the JSON every client reads
+    queries/          filters, sorts, shelves, search (upstream's Sequelize queries as plain SQL)
     routes/           one file per upstream controller (auth, libraries, items, me, …)
     socket/           socket.io auth and events
     scanner/          scan, probe, watcher, file index

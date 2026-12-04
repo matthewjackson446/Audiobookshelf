@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
 import { bearerToken, sendStatus } from '../../http.js'
 import { apiKeyRoutes } from './apiKeys.js'
+import { entityRoutes } from './entities.js'
+import { libraryRoutes } from './libraries.js'
 import { meRoutes } from './me.js'
 
 /** GET requests for covers and author images need no token, as upstream (they are used in <img> tags). */
@@ -21,4 +23,6 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
 
   await app.register(meRoutes, ctx)
   await app.register(apiKeyRoutes, ctx)
+  await app.register(libraryRoutes, ctx)
+  await app.register(entityRoutes, ctx)
 }

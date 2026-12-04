@@ -4,6 +4,24 @@ Every route the official server (v2.38.0) registers, generated from its routers.
 serves it with the same request and response shape, and a test covers it. Routes marked (contract) are also
 compared against a live official server by `npm run test:contract`.
 
+## Deliberate differences
+Where upstream's behaviour is undefined or plainly a bug, Shelf Server picks something predictable. Each is
+allowed for in the contract tests, and listed here.
+
+- **Order of tied rows.** Upstream sends rows that tie on the sort key (and every row of an unsorted list) in
+  whatever order SQLite's query planner produces, which depends on table statistics and the SQLite version. We
+  use insertion order, in the sort's direction, so pages don't reshuffle between requests. Search results have no
+  order upstream either; ours are in insertion order.
+- **`limit` missing on `/api/libraries/:id/series` and `/recent-episodes`.** Upstream returns no results
+  (Sequelize turns `limit: 0` into `LIMIT 0`) while still reporting the total. We return every result, as the
+  items list does.
+- **Filter data is never stale.** Upstream caches `/filterdata` for 30 minutes, so new genres or narrators don't
+  appear in the menus until then. We work it out on each request; `loadedAt` is always now.
+- **Covers are resized with sharp, not ffmpeg.** The same sizes and formats, and the same cache file names under
+  `metadata/cache/covers` and `metadata/cache/images`, but not byte-identical images.
+- **RSS feeds and shares** (milestone 8): until then `include=rssfeed` gives `rssFeed: null`, and
+  `include=share` adds nothing.
+
 ## Outside /api
 - [x] `POST /login` (contract)
 - [x] `POST /logout`
@@ -43,11 +61,11 @@ compared against a live official server by `npm run test:contract`.
 - [x] `POST /api/authorize` (contract)
 
 ## /api/authors
-- [ ] `GET /api/authors/:id`
+- [x] `GET /api/authors/:id` (contract)
 - [ ] `PATCH /api/authors/:id`
 - [ ] `DELETE /api/authors/:id`
 - [ ] `POST /api/authors/:id/match`
-- [ ] `GET /api/authors/:id/image`
+- [x] `GET /api/authors/:id/image` (contract)
 - [ ] `POST /api/authors/:id/image`
 - [ ] `DELETE /api/authors/:id/image`
 
@@ -66,8 +84,8 @@ compared against a live official server by `npm run test:contract`.
 
 ## /api/collections
 - [ ] `POST /api/collections`
-- [ ] `GET /api/collections`
-- [ ] `GET /api/collections/:id`
+- [x] `GET /api/collections` (contract)
+- [x] `GET /api/collections/:id` (contract)
 - [ ] `PATCH /api/collections/:id`
 - [ ] `DELETE /api/collections/:id`
 - [ ] `POST /api/collections/:id/book`
@@ -109,11 +127,11 @@ compared against a live official server by `npm run test:contract`.
 - [ ] `POST /api/items/batch/get`
 - [ ] `POST /api/items/batch/quickmatch`
 - [ ] `POST /api/items/batch/scan`
-- [ ] `GET /api/items/:id`
+- [x] `GET /api/items/:id` (contract)
 - [ ] `DELETE /api/items/:id`
 - [ ] `GET /api/items/:id/download`
 - [ ] `PATCH /api/items/:id/media`
-- [ ] `GET /api/items/:id/cover`
+- [x] `GET /api/items/:id/cover` (contract)
 - [ ] `POST /api/items/:id/cover`
 - [ ] `PATCH /api/items/:id/cover`
 - [ ] `DELETE /api/items/:id/cover`
@@ -133,28 +151,28 @@ compared against a live official server by `npm run test:contract`.
 
 ## /api/libraries
 - [ ] `POST /api/libraries`
-- [ ] `GET /api/libraries`
-- [ ] `GET /api/libraries/:id`
+- [x] `GET /api/libraries` (contract)
+- [x] `GET /api/libraries/:id` (contract)
 - [ ] `PATCH /api/libraries/:id`
 - [ ] `DELETE /api/libraries/:id`
-- [ ] `GET /api/libraries/:id/items`
+- [x] `GET /api/libraries/:id/items` (contract)
 - [ ] `DELETE /api/libraries/:id/issues`
 - [ ] `GET /api/libraries/:id/episode-downloads`
-- [ ] `GET /api/libraries/:id/series`
-- [ ] `GET /api/libraries/:id/series/:seriesId`
-- [ ] `GET /api/libraries/:id/collections`
-- [ ] `GET /api/libraries/:id/playlists`
-- [ ] `GET /api/libraries/:id/personalized`
-- [ ] `GET /api/libraries/:id/filterdata`
-- [ ] `GET /api/libraries/:id/search`
-- [ ] `GET /api/libraries/:id/stats`
-- [ ] `GET /api/libraries/:id/authors`
-- [ ] `GET /api/libraries/:id/narrators`
+- [x] `GET /api/libraries/:id/series` (contract)
+- [x] `GET /api/libraries/:id/series/:seriesId` (contract)
+- [x] `GET /api/libraries/:id/collections` (contract)
+- [x] `GET /api/libraries/:id/playlists` (contract)
+- [x] `GET /api/libraries/:id/personalized` (contract)
+- [x] `GET /api/libraries/:id/filterdata` (contract)
+- [x] `GET /api/libraries/:id/search` (contract)
+- [x] `GET /api/libraries/:id/stats` (contract)
+- [x] `GET /api/libraries/:id/authors` (contract)
+- [x] `GET /api/libraries/:id/narrators` (contract)
 - [ ] `PATCH /api/libraries/:id/narrators/:narratorId`
 - [ ] `DELETE /api/libraries/:id/narrators/:narratorId`
 - [ ] `GET /api/libraries/:id/matchall`
 - [ ] `POST /api/libraries/:id/scan`
-- [ ] `GET /api/libraries/:id/recent-episodes`
+- [x] `GET /api/libraries/:id/recent-episodes` (contract)
 - [ ] `GET /api/libraries/:id/opml`
 - [ ] `POST /api/libraries/order`
 - [ ] `POST /api/libraries/:id/remove-metadata`
@@ -203,8 +221,8 @@ compared against a live official server by `npm run test:contract`.
 
 ## /api/playlists
 - [ ] `POST /api/playlists`
-- [ ] `GET /api/playlists`
-- [ ] `GET /api/playlists/:id`
+- [x] `GET /api/playlists` (contract)
+- [x] `GET /api/playlists/:id` (contract)
 - [ ] `PATCH /api/playlists/:id`
 - [ ] `DELETE /api/playlists/:id`
 - [ ] `POST /api/playlists/:id/item`
@@ -237,7 +255,7 @@ compared against a live official server by `npm run test:contract`.
 - [ ] `GET /api/search/providers`
 
 ## /api/series
-- [ ] `GET /api/series/:id`
+- [x] `GET /api/series/:id` (contract)
 - [ ] `PATCH /api/series/:id`
 
 ## /api/session
