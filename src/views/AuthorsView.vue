@@ -33,10 +33,10 @@ watch(
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-semibold">Authors</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">Authors</h1>
         <p class="text-sm text-ink-500">{{ authors.length }} in {{ library?.name }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -46,7 +46,7 @@ watch(
     </header>
     <p v-if="loading" class="text-ink-500">Loading…</p>
     <p v-else-if="!shown.length" class="text-ink-500">No authors found.</p>
-    <div class="grid grid-cols-3 gap-5 sm:grid-cols-5 lg:grid-cols-8">
+    <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] md:gap-x-5">
       <AuthorCard v-for="a in shown" :key="a.id" :author="a" />
     </div>
   </div>

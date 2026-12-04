@@ -30,21 +30,21 @@ watch(
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="space-y-4">
-      <h1 class="text-3xl font-semibold">{{ kind === 'collections' ? 'Collections' : 'Your playlists' }}</h1>
+      <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">{{ kind === 'collections' ? 'Collections' : 'Your playlists' }}</h1>
       <LibraryTabs :library-id="libraryId" />
     </header>
     <p v-if="loading" class="text-ink-500">Loading…</p>
     <template v-else-if="kind === 'collections'">
       <p v-if="!collections.length" class="text-ink-500">No collections yet. Use "Add to…" on a book to start one.</p>
-      <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+      <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
         <StackCard v-for="c in collections" :key="c.id" :name="c.name" :items="c.books" :count="c.books.length" noun="book" :to="{ name: 'collection', params: { libraryId, id: c.id } }" />
       </div>
     </template>
     <template v-else>
       <p v-if="!playlists.length" class="text-ink-500">No playlists yet. Use "Add to…" on a book or episode to start one.</p>
-      <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+      <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
         <StackCard
           v-for="p in playlists"
           :key="p.id"

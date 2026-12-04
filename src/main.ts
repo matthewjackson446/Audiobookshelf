@@ -4,6 +4,7 @@ import App from './App.vue'
 import { router } from './router'
 import { configureAuth } from './api/client'
 import { useAuth } from './stores/auth'
+import '@fontsource-variable/inter'
 import './styles.css'
 
 const app = createApp(App)

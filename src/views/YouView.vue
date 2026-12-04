@@ -71,10 +71,10 @@ async function logout() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl space-y-10 p-5 lg:p-10">
+  <div class="max-w-4xl space-y-10 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="flex items-end justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-semibold">{{ auth.user?.username }}</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">{{ auth.user?.username }}</h1>
         <p class="text-sm text-ink-500">Stats and settings<template v-if="auth.serverVersion"> · server v{{ auth.serverVersion }}</template></p>
       </div>
       <button class="rounded-full border border-ink-700 px-4 py-2 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100" @click="logout">Log out</button>

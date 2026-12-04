@@ -107,6 +107,13 @@ export interface BookMetadata {
   series?: { id: string; name: string; sequence?: string | null }[]
   description?: string | null
   publishedYear?: string | null
+  publishedDate?: string | null
+  publisher?: string | null
+  isbn?: string | null
+  asin?: string | null
+  language?: string | null
+  explicit?: boolean
+  abridged?: boolean
   genres?: string[]
   author?: string // podcasts
 }
@@ -116,7 +123,11 @@ export interface LibraryItem {
   libraryId: string
   mediaType: 'book' | 'podcast'
   updatedAt?: number
+  addedAt?: number
+  /** Total size of the item's files, in bytes. */
+  size?: number
   media: {
+    tags?: string[]
     coverPath?: string | null
     duration?: number
     numTracks?: number

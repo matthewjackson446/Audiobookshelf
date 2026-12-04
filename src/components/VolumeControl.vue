@@ -19,7 +19,7 @@ function onWheel(e: WheelEvent) {
 <template>
   <div v-if="volumeAdjustable" class="flex items-center gap-1.5" @wheel.prevent="onWheel">
     <button
-      class="rounded-md p-1 text-ink-300 hover:bg-ink-700 hover:text-ink-100"
+      class="icon-btn h-8 w-8"
       :aria-label="player.muted ? 'Unmute' : 'Mute'"
       :title="player.muted ? 'Unmute (M)' : 'Mute (M)'"
       @click="player.toggleMute()"
@@ -29,7 +29,7 @@ function onWheel(e: WheelEvent) {
     <input
       type="range"
       class="scrubber"
-      :class="wide ? 'w-32' : 'w-20'"
+      :class="wide ? 'w-28' : 'w-20'"
       min="0"
       max="100"
       step="1"

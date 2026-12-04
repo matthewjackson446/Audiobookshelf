@@ -26,3 +26,15 @@ export function formatBytes(bytes: number) {
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`
 }
+
+/** "2d ago" style age for a timestamp in milliseconds. */
+export function formatAgo(ms?: number) {
+  if (!ms) return ''
+  const s = Math.max(0, (Date.now() - ms) / 1000)
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m ago`
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`
+  if (s < 86400 * 7) return `${Math.round(s / 86400)}d ago`
+  if (s < 86400 * 30) return `${Math.round(s / (86400 * 7))}w ago`
+  if (s < 86400 * 365) return `${Math.round(s / (86400 * 30))}mo ago`
+  return `${Math.round(s / (86400 * 365))}y ago`
+}

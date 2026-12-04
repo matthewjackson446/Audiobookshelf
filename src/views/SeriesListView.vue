@@ -53,16 +53,16 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div class="space-y-6 p-5 lg:p-10">
+  <div class="space-y-6 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-semibold">Series</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">Series</h1>
         <p class="text-sm text-ink-500">{{ total }} in {{ library?.name }}</p>
       </div>
       <LibraryTabs :library-id="libraryId" />
     </header>
     <p v-if="!loading && !series.length" class="text-ink-500">No series in this library.</p>
-    <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+    <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
       <SeriesCard v-for="s in series" :key="s.id" :series="s" :library-id="libraryId" />
     </div>
     <div ref="sentinel" class="h-1" />

@@ -48,10 +48,10 @@ const nextUp = computed(
 <template>
   <div v-if="error" class="p-10 text-red-300">{{ error }}</div>
   <div v-else-if="!series" class="p-10 text-ink-500">Loading…</div>
-  <div v-else class="space-y-8 p-5 lg:p-10">
+  <div v-else class="space-y-8 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="space-y-3">
       <RouterLink :to="{ name: 'series-list', params: { libraryId } }" class="text-sm text-ink-500 hover:text-ink-100">← Series</RouterLink>
-      <h1 class="text-3xl font-semibold">{{ series.name }}</h1>
+      <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">{{ series.name }}</h1>
       <p class="text-sm text-ink-500">
         {{ books.length }} {{ books.length === 1 ? 'book' : 'books' }} · {{ formatDuration(totalDuration) }}
         <template v-if="finishedCount"> · {{ finishedCount }} finished</template>
@@ -66,7 +66,7 @@ const nextUp = computed(
         {{ auth.progressFor(nextUp.id)?.progress ? 'Continue' : 'Start' }} {{ nextUp.media.metadata.title }}
       </button>
     </header>
-    <div class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+    <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
       <div v-for="(book, i) in books" :key="book.id" class="relative">
         <span class="absolute -top-2 -left-2 z-10 flex h-7 min-w-7 items-center justify-center rounded-full bg-ink-700 px-1.5 text-xs font-semibold shadow">
           {{ book.media.metadata.series?.[0]?.sequence ?? (book.media.metadata.seriesName?.match(/#(\S+)$/)?.[1] || i + 1) }}

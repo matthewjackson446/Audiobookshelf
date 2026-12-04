@@ -143,7 +143,7 @@ const copyToPlaylist = () =>
 <template>
   <div v-if="error" class="p-10 text-red-300">{{ error }}</div>
   <div v-else-if="!collection && !playlist" class="p-10 text-ink-500">Loading…</div>
-  <div v-else class="space-y-8 p-5 lg:p-10">
+  <div v-else class="space-y-8 px-4 pt-4 pb-8 md:px-8 md:pt-2">
     <header class="space-y-3">
       <RouterLink :to="listRoute" class="text-sm text-ink-500 hover:text-ink-100">← {{ kind === 'collection' ? 'Collections' : 'Playlists' }}</RouterLink>
 
@@ -159,7 +159,7 @@ const copyToPlaylist = () =>
         </div>
       </form>
       <template v-else>
-        <h1 class="text-3xl font-semibold">{{ name }}</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight md:text-[26px]">{{ name }}</h1>
         <p class="text-sm text-ink-500">{{ count }} {{ kind === 'collection' ? 'books' : 'items' }} · {{ entries.length }} unfinished</p>
         <p v-if="description" class="max-w-3xl text-ink-300">{{ stripHtml(description) }}</p>
         <div class="flex flex-wrap items-center gap-2">
@@ -173,7 +173,7 @@ const copyToPlaylist = () =>
       <p v-if="editError" class="text-sm text-red-300">{{ editError }}</p>
     </header>
 
-    <ol v-if="editing" class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60" aria-label="Entries">
+    <ol v-if="editing" class="divide-y divide-ink-800/70" aria-label="Entries">
       <li v-for="(r, i) in rows" :key="r.key" class="flex items-center gap-3 px-3 py-2">
         <span class="w-6 text-right text-xs text-ink-500 tabular-nums">{{ i + 1 }}</span>
         <img v-if="abs.coverUrl(r.item, 120)" :src="abs.coverUrl(r.item, 120)!" alt="" class="h-10 w-10 shrink-0 rounded object-cover" />
@@ -186,10 +186,10 @@ const copyToPlaylist = () =>
         <button class="rounded p-1.5 text-ink-500 hover:bg-ink-800 hover:text-red-300 disabled:opacity-30" :disabled="busy" :aria-label="`Remove ${r.episode?.title ?? r.item.media.metadata.title}`" @click="remove(i)"><Icon name="close" class="h-4 w-4" /></button>
       </li>
     </ol>
-    <div v-else-if="collection" class="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+    <div v-else-if="collection" class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] md:gap-x-5">
       <ItemCard v-for="b in collection.books" :key="b.id" :item="b" />
     </div>
-    <ul v-else-if="playlist" class="divide-y divide-ink-800 rounded-xl border border-ink-800 bg-ink-900/60">
+    <ul v-else-if="playlist" class="divide-y divide-ink-800/70">
       <template v-for="i in playlist.items" :key="i.libraryItemId + (i.episodeId ?? '')">
         <EpisodeRow v-if="i.episode" :item="i.libraryItem" :episode="i.episode" show-podcast />
         <li v-else class="p-3"><ItemCard :item="i.libraryItem" class="w-28" /></li>
