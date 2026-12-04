@@ -73,7 +73,9 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    official server; deliberate differences are listed in the parity checklist)*
 3. **Playback and progress.** `/api/items/:id/play`, sessions, direct play with range requests, HLS transcoding
    via ffmpeg, progress and bookmarks, session sync (including offline sessions from the apps), listening stats,
-   live socket events. The official Android app works end to end.
+   live socket events. The official Android app works end to end. *(done: 39 routes, 8 playback contract groups
+   against the official server, and HLS checked segment by segment in Docker; the Android app end to end is still
+   to try)*
 4. **Writes.** Collections, playlists, item metadata edits, covers upload, mark finished, delete items, user
    admin, library admin, server settings, uploads.
 5. **Scanner.** Folder scan for books and podcasts (audio tags, OPF, NFO, `metadata.json`, folder names), the
@@ -100,7 +102,7 @@ server/
     routes/           one file per upstream controller (auth, libraries, items, me, …)
     socket/           socket.io auth and events
     scanner/          scan, probe, watcher, file index
-    media/            playback sessions, HLS, ffmpeg
+    playback/         playback sessions, progress, HLS via ffmpeg
     providers/        metadata providers
     shared/           API types shared with the client
   test/               unit tests and contract tests

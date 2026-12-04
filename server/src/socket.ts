@@ -19,6 +19,8 @@ interface Client {
 export class SocketHub {
   private readonly clients = new Map<string, Client>()
   private servers: Server[] = []
+  /** The user JSON in user_online/offline, with their open playback session. Set once playback exists. */
+  publicUser: (u: User) => unknown = (u) => userToJSONForPublic(u)
 
   constructor(
     private readonly db: Db,
@@ -51,7 +53,7 @@ export class SocketHub {
     socket.on('disconnect', (reason) => {
       this.clients.delete(socket.id)
       if (client.user) {
-        this.adminEmitter('user_offline', userToJSONForPublic(client.user))
+        this.adminEmitter('user_offline', this.publicUser(client.user))
         this.log.info(`Socket ${socket.id} of "${client.user.username}" disconnected after ${Date.now() - client.connectedAt}ms (${reason})`)
       }
     })
@@ -66,7 +68,7 @@ export class SocketHub {
     }
     if (!this.clients.has(client.id)) return
     client.user = result.user
-    this.adminEmitter('user_online', userToJSONForPublic(result.user))
+    this.adminEmitter('user_online', this.publicUser(result.user))
     users.touchLastSeen(this.db, result.user)
 
     const init: Record<string, unknown> = { userId: result.user.id, username: result.user.username }
@@ -80,7 +82,7 @@ export class SocketHub {
       if (!c.user) continue
       const entry = online.get(c.user.id)
       if (entry) entry.connections++
-      else online.set(c.user.id, { ...userToJSONForPublic(c.user), connections: 1 })
+      else online.set(c.user.id, { ...(this.publicUser(c.user) as object), connections: 1 } as ReturnType<typeof userToJSONForPublic> & { connections: number })
     }
     return [...online.values()]
   }

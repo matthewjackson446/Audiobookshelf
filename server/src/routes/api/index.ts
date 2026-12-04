@@ -5,6 +5,8 @@ import { apiKeyRoutes } from './apiKeys.js'
 import { entityRoutes } from './entities.js'
 import { libraryRoutes } from './libraries.js'
 import { meRoutes } from './me.js'
+import { playRoutes } from './play.js'
+import { sessionRoutes } from './sessions.js'
 
 /** GET requests for covers and author images need no token, as upstream (they are used in <img> tags). */
 const PUBLIC_GET = [/^\/api\/items\/[^/]+\/cover$/, /^\/api\/authors\/[^/]+\/image$/]
@@ -25,4 +27,6 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
   await app.register(apiKeyRoutes, ctx)
   await app.register(libraryRoutes, ctx)
   await app.register(entityRoutes, ctx)
+  await app.register(playRoutes, ctx)
+  await app.register(sessionRoutes, ctx)
 }

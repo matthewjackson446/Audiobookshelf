@@ -21,6 +21,17 @@ allowed for in the contract tests, and listed here.
   `metadata/cache/covers` and `metadata/cache/images`, but not byte-identical images.
 - **RSS feeds and shares** (milestone 8): until then `include=rssfeed` gives `rssFeed: null`, and
   `include=share` adds nothing.
+- **Progress values are numbers.** A non-numeric progress field (say `ebookProgress: 'x'`) is stored as null;
+  upstream stores the raw string. A progress payload can only set progress fields, never `id`, `userId`,
+  `mediaItemId` or `extraData`.
+- **Order of `/api/me` `mediaProgress`.** Upstream's order depends on its in-memory user cache; ours is insertion
+  order. The contract tests compare it as a set.
+- **Open sessions survive restarts.** Upstream loses open sessions on shutdown and closes stale ones nightly; we
+  save open sessions with listening time on shutdown and close stale ones hourly.
+- **Session lists tie-break on rowid**, so admin session pages are stable when sort keys tie.
+- **Transcoding runs ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments, segment length and
+  playlist; segments come out byte-for-byte the same size.
+- **Shares** (milestone 8): `/api/sessions/open` returns `shareSessions: []` until then.
 
 ## Outside /api
 - [x] `POST /login` (contract)
@@ -34,7 +45,7 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /status` (contract)
 - [x] `GET /ping`
 - [x] `GET /healthcheck`
-- [ ] `GET /hls/:stream/:file`
+- [x] `GET /hls/:stream/:file` (contract)
 - [ ] `GET /feed/:slug`
 - [ ] `GET /feed/:slug/cover*`
 - [ ] `GET /feed/:slug/item/:episodeId/*`
@@ -43,7 +54,7 @@ allowed for in the contract tests, and listed here.
 - [ ] `GET /public/share/:slug/cover`
 - [ ] `GET /public/share/:slug/download`
 - [ ] `PATCH /public/share/:slug/progress`
-- [ ] `GET /public/session/:id/track/:index`
+- [x] `GET /public/session/:id/track/:index` (contract)
 - [x] socket.io in: `auth`, `ping`, `message_all_users` (plus `init`, `auth_failed`, `pong`, `user_online`, `user_offline` out)
 - [ ] socket.io in: `cancel_scan`, `search_covers`, `cancel_cover_search`, `set_log_listener`, `remove_log_listener`; every other server event out
 
@@ -136,17 +147,17 @@ allowed for in the contract tests, and listed here.
 - [ ] `PATCH /api/items/:id/cover`
 - [ ] `DELETE /api/items/:id/cover`
 - [ ] `POST /api/items/:id/match`
-- [ ] `POST /api/items/:id/play`
-- [ ] `POST /api/items/:id/play/:episodeId`
+- [x] `POST /api/items/:id/play` (contract)
+- [x] `POST /api/items/:id/play/:episodeId` (contract)
 - [ ] `PATCH /api/items/:id/tracks`
 - [ ] `POST /api/items/:id/scan`
 - [ ] `GET /api/items/:id/metadata-object`
 - [ ] `POST /api/items/:id/chapters`
 - [ ] `GET /api/items/:id/ffprobe/:fileid`
-- [ ] `GET /api/items/:id/file/:fileid`
+- [x] `GET /api/items/:id/file/:fileid` (contract)
 - [ ] `DELETE /api/items/:id/file/:fileid`
-- [ ] `GET /api/items/:id/file/:fileid/download`
-- [ ] `GET /api/items/:id/ebook/:fileid?`
+- [x] `GET /api/items/:id/file/:fileid/download` (contract)
+- [x] `GET /api/items/:id/ebook/:fileid?` (contract)
 - [ ] `PATCH /api/items/:id/ebook/:fileid/status`
 
 ## /api/libraries
@@ -184,27 +195,27 @@ allowed for in the contract tests, and listed here.
 
 ## /api/me
 - [x] `GET /api/me`
-- [ ] `GET /api/me/sessions`
-- [ ] `DELETE /api/me/sessions/:id`
-- [ ] `GET /api/me/progress`
-- [ ] `GET /api/me/bookmarks`
-- [ ] `GET /api/me/bookmarks/:libraryItemId`
-- [ ] `GET /api/me/listening-sessions`
-- [ ] `GET /api/me/item/listening-sessions/:libraryItemId/:episodeId?`
-- [ ] `GET /api/me/listening-stats`
-- [ ] `GET /api/me/progress/:id/remove-from-continue-listening`
-- [ ] `GET /api/me/progress/:id/:episodeId?`
-- [ ] `PATCH /api/me/progress/batch/update`
-- [ ] `PATCH /api/me/progress/:libraryItemId/:episodeId?`
-- [ ] `DELETE /api/me/progress/:id`
-- [ ] `POST /api/me/item/:id/bookmark`
-- [ ] `PATCH /api/me/item/:id/bookmark`
-- [ ] `DELETE /api/me/item/:id/bookmark/:time`
+- [x] `GET /api/me/sessions`
+- [x] `DELETE /api/me/sessions/:id` (contract)
+- [x] `GET /api/me/progress` (contract)
+- [x] `GET /api/me/bookmarks` (contract)
+- [x] `GET /api/me/bookmarks/:libraryItemId` (contract)
+- [x] `GET /api/me/listening-sessions` (contract)
+- [x] `GET /api/me/item/listening-sessions/:libraryItemId/:episodeId?` (contract)
+- [x] `GET /api/me/listening-stats` (contract)
+- [x] `GET /api/me/progress/:id/remove-from-continue-listening` (contract)
+- [x] `GET /api/me/progress/:id/:episodeId?` (contract)
+- [x] `PATCH /api/me/progress/batch/update` (contract)
+- [x] `PATCH /api/me/progress/:libraryItemId/:episodeId?` (contract)
+- [x] `DELETE /api/me/progress/:id` (contract)
+- [x] `POST /api/me/item/:id/bookmark` (contract)
+- [x] `PATCH /api/me/item/:id/bookmark` (contract)
+- [x] `DELETE /api/me/item/:id/bookmark/:time` (contract)
 - [ ] `PATCH /api/me/password`
-- [ ] `GET /api/me/items-in-progress`
-- [ ] `GET /api/me/series/:id/remove-from-continue-listening`
-- [ ] `GET /api/me/series/:id/readd-to-continue-listening`
-- [ ] `GET /api/me/stats/year/:year`
+- [x] `GET /api/me/items-in-progress` (contract)
+- [x] `GET /api/me/series/:id/remove-from-continue-listening` (contract)
+- [x] `GET /api/me/series/:id/readd-to-continue-listening` (contract)
+- [x] `GET /api/me/stats/year/:year` (contract)
 - [ ] `POST /api/me/ereader-devices`
 
 ## /api/notificationdata
@@ -259,17 +270,17 @@ allowed for in the contract tests, and listed here.
 - [ ] `PATCH /api/series/:id`
 
 ## /api/session
-- [ ] `POST /api/session/local`
-- [ ] `POST /api/session/local-all`
-- [ ] `GET /api/session/:id`
-- [ ] `POST /api/session/:id/sync`
-- [ ] `POST /api/session/:id/close`
+- [x] `POST /api/session/local` (contract)
+- [x] `POST /api/session/local-all` (contract)
+- [x] `GET /api/session/:id` (contract)
+- [x] `POST /api/session/:id/sync` (contract)
+- [x] `POST /api/session/:id/close` (contract)
 
 ## /api/sessions
-- [ ] `GET /api/sessions`
-- [ ] `DELETE /api/sessions/:id`
-- [ ] `GET /api/sessions/open`
-- [ ] `POST /api/sessions/batch/delete`
+- [x] `GET /api/sessions` (contract)
+- [x] `DELETE /api/sessions/:id` (contract)
+- [x] `GET /api/sessions/open` (contract)
+- [x] `POST /api/sessions/batch/delete` (contract)
 
 ## /api/settings
 - [ ] `PATCH /api/settings`
@@ -305,13 +316,13 @@ allowed for in the contract tests, and listed here.
 ## /api/users
 - [ ] `POST /api/users`
 - [ ] `GET /api/users`
-- [ ] `GET /api/users/online`
+- [x] `GET /api/users/online`
 - [ ] `GET /api/users/:id`
 - [ ] `PATCH /api/users/:id`
 - [ ] `DELETE /api/users/:id`
 - [ ] `PATCH /api/users/:id/openid-unlink`
-- [ ] `GET /api/users/:id/listening-sessions`
-- [ ] `GET /api/users/:id/listening-stats`
+- [x] `GET /api/users/:id/listening-sessions` (contract)
+- [x] `GET /api/users/:id/listening-stats` (contract)
 
 ## /api/validate-cron
 - [ ] `POST /api/validate-cron`

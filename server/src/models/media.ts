@@ -543,7 +543,7 @@ const METADATA = ['opf', 'abs', 'xml', 'json']
 
 interface LibraryFile {
   ino: string
-  metadata: Record<string, unknown> & { ext?: string }
+  metadata: Record<string, unknown> & { ext?: string; path?: string; filename?: string }
   isSupplementary?: boolean | null
   addedAt?: number
   updatedAt?: number
@@ -680,4 +680,72 @@ export function canAccessItem(user: User, item: LoadedItem): boolean {
   const canExplicit = !!user.permissions?.accessExplicitContent && user.isActive
   if (item.media.row.explicit && !canExplicit) return false
   return canAccessItemWithTags(user, item.media.tags)
+}
+
+// ---------- Playback ----------
+
+export type Track = AudioFile & { index?: number; title: string; startOffset: number; contentUrl: string }
+
+/** What a playback session copies from the item. Ported from Book/Podcast getTracklist, getChapters and friends. */
+export interface PlaybackMedia {
+  mediaMetadata: Record<string, unknown>
+  chapters: unknown[]
+  /** Raw, as upstream's setData copies them: null stays null for a live session. */
+  displayTitle: string | null
+  displayAuthor: string | null
+  coverPath: string | null
+  duration: number
+  tracks: Track[]
+  episode: EpisodeRow | null
+}
+
+export function playbackMedia(item: LoadedItem, episodeId: string | null): PlaybackMedia {
+  const { media, row } = item
+  if (media.kind === 'book') {
+    return {
+      mediaMetadata: bookMetadataToJSON(media),
+      chapters: structuredClone(media.chapters) || [],
+      displayTitle: media.row.title,
+      displayAuthor: bookAuthorName(media),
+      coverPath: media.row.coverPath,
+      duration: media.row.duration ?? 0,
+      tracks: bookTracks(media, row.id) as Track[],
+      episode: null
+    }
+  }
+  const ep = media.episodes?.find((e) => e.id === episodeId) ?? null
+  const audio = ep ? episodeAudio(ep) : null
+  return {
+    mediaMetadata: podcastMetadataToJSON(media),
+    chapters: ep ? structuredClone(parseJson<unknown[]>(ep.chapters, [])) : [],
+    displayTitle: ep ? ep.title : '',
+    displayAuthor: media.row.author,
+    coverPath: media.row.coverPath,
+    duration: ep ? episodeDuration(ep) : 0,
+    tracks: audio ? [{ ...structuredClone(audio), startOffset: 0, title: audio.metadata.filename, index: 1, contentUrl: `/api/items/${row.id}/file/${audio.ino}` } as Track] : [],
+    episode: ep
+  }
+}
+
+/** Upstream's hasAudioTracks: a book with included audio, or a podcast with episodes. */
+export function hasAudioTracks(item: LoadedItem): boolean {
+  return item.media.kind === 'book' ? includedAudioFiles(item.media).length > 0 : !!item.media.episodes?.length
+}
+
+/** Upstream's checkCanDirectPlay: every track's MIME type is one the client says it can play. */
+export function canDirectPlay(item: LoadedItem, supportedMimeTypes: unknown, episodeId: string | null): boolean {
+  if (!Array.isArray(supportedMimeTypes)) return false
+  if (item.media.kind === 'book') return includedAudioFiles(item.media).every((af) => supportedMimeTypes.includes(af.mimeType))
+  const ep = item.media.episodes?.find((e) => e.id === episodeId)
+  if (!ep) return false
+  return supportedMimeTypes.includes(episodeAudio(ep)?.mimeType)
+}
+
+export function libraryFileByIno(item: LoadedItem, ino: string) {
+  return libraryFilesJson(item.row).find((lf) => lf.ino === ino) ?? null
+}
+
+/** The book's ebook file (upstream's media.ebookFile), if it has one. */
+export function bookEbookFile(item: LoadedItem): { ino?: string; metadata: { path?: string; filename?: string } } | null {
+  return item.media.kind === 'book' ? (item.media.ebookFile as { metadata: { path?: string } } | null) : null
 }

@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { Db } from '../src/db/index.js'
 import { toDbDate } from '../src/db/values.js'
@@ -59,23 +60,33 @@ export class LibraryFixture {
     duration?: number
     coverPath?: string
     size?: number
+    /** Real audio files for playback tests: each becomes an included track and a library file. */
+    files?: { path: string; duration: number; mimeType?: string }[]
   }) {
     const bookId = randomUUID()
     const itemId = randomUUID()
     const now = this.tick()
-    const audioFiles = [{ index: 1, ino: '1', metadata: { filename: '01.mp3', ext: '.mp3', path: '/x/01.mp3', relPath: '01.mp3', size: o.size ?? 1000, mtimeMs: 0, ctimeMs: 0, birthtimeMs: 0 }, duration: o.duration ?? 60, exclude: false }]
+    const files = o.files ?? [{ path: '/x/01.mp3', duration: o.duration ?? 60, mimeType: undefined }]
+    const audioFiles = files.map((f, i) => {
+      const filename = f.path.split(/[\/]/).pop()!
+      const ext = filename.slice(filename.lastIndexOf('.'))
+      const size = o.files ? fs.statSync(f.path).size : (o.size ?? 1000)
+      return { index: i + 1, ino: String(i + 1), metadata: { filename, ext, path: f.path, relPath: filename, size, mtimeMs: 0, ctimeMs: 0, birthtimeMs: 0 }, duration: f.duration, mimeType: f.mimeType, exclude: false }
+    })
+    const libraryFiles = o.files ? audioFiles.map((af) => ({ ino: af.ino, metadata: af.metadata, isSupplementary: false, addedAt: 0, updatedAt: 0 })) : []
+    const duration = o.files ? files.reduce((t, f) => t + f.duration, 0) : (o.duration ?? 60)
     this.db
       .prepare(
         `INSERT INTO books (id, title, titleIgnorePrefix, explicit, abridged, coverPath, duration, narrators, audioFiles, ebookFile, chapters, tags, genres, createdAt, updatedAt)
          VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, NULL, '[]', ?, ?, ?, ?)`
       )
-      .run(bookId, o.title, o.title, o.explicit ? 1 : 0, o.coverPath ?? null, o.duration ?? 60, JSON.stringify(o.narrators ?? []), JSON.stringify(audioFiles), JSON.stringify(o.tags ?? []), JSON.stringify(o.genres ?? []), now, now)
+      .run(bookId, o.title, o.title, o.explicit ? 1 : 0, o.coverPath ?? null, duration, JSON.stringify(o.narrators ?? []), JSON.stringify(audioFiles), JSON.stringify(o.tags ?? []), JSON.stringify(o.genres ?? []), now, now)
     this.db
       .prepare(
         `INSERT INTO libraryItems (id, ino, path, relPath, mediaId, mediaType, isFile, isMissing, isInvalid, mtime, ctime, birthtime, size, libraryFiles, extraData, title, titleIgnorePrefix, createdAt, updatedAt, libraryId, libraryFolderId)
-         VALUES (?, ?, ?, ?, ?, 'book', 0, 0, 0, ?, ?, ?, ?, '[]', '{}', ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, 'book', 0, 0, 0, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?, ?)`
       )
-      .run(itemId, itemId.slice(0, 6), `/media/${o.title}`, o.title, bookId, now, now, now, o.size ?? 1000, o.title, o.title, now, now, this.libraryId, this.folderId)
+      .run(itemId, itemId.slice(0, 6), `/media/${o.title}`, o.title, bookId, now, now, now, o.size ?? 1000, JSON.stringify(libraryFiles), o.title, o.title, now, now, this.libraryId, this.folderId)
     for (const a of o.authors ?? []) this.db.prepare('INSERT INTO bookAuthors (id, createdAt, bookId, authorId) VALUES (?, ?, ?, ?)').run(randomUUID(), this.tick(), bookId, a)
     for (const [s, seq] of o.series ?? []) this.db.prepare('INSERT INTO bookSeries (id, sequence, createdAt, bookId, seriesId) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), seq, this.tick(), bookId, s)
     return { bookId, itemId }

@@ -8,6 +8,13 @@ mkdir -p .dev/contract
 # A relative path: Git Bash on Windows would hand Docker an unusable absolute one.
 TMP=.dev/contract
 trap 'rm -rf "$TMP"' EXIT
-docker cp "$NAME:/config/absdatabase.sqlite" "$TMP/absdatabase.sqlite"
-for f in absdatabase.sqlite-wal absdatabase.sqlite-shm; do docker cp "$NAME:/config/$f" "$TMP/$f" 2>/dev/null || true; done
-ABS_DB="$TMP/absdatabase.sqlite" npx vitest run test/contract
+copy_db() {
+  rm -f "$TMP"/absdatabase.sqlite*
+  docker cp "$NAME:/config/absdatabase.sqlite" "$TMP/absdatabase.sqlite"
+  for f in absdatabase.sqlite-wal absdatabase.sqlite-shm; do docker cp "$NAME:/config/$f" "$TMP/$f" 2>/dev/null || true; done
+}
+# Read-only routes first. Then the playback tests, which change the official server's state, on a fresh copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" npx vitest run test/contract --exclude '**/playback.contract.test.ts'
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PLAYBACK=1 npx vitest run test/contract/playback.contract.test.ts

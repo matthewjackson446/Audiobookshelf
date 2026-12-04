@@ -1,11 +1,14 @@
 import cookie from '@fastify/cookie'
 import formbody from '@fastify/formbody'
+import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { TokenManager } from './auth/tokens.js'
 import type { Config } from './config.js'
 import { createSettingsReader, type Ctx } from './context.js'
 import type { Db } from './db/index.js'
+import { PlaybackManager } from './playback/manager.js'
 import { apiRoutes } from './routes/api/index.js'
+import { hlsRoutes, publicRoutes } from './routes/playback.js'
 import { authRoutes } from './routes/auth.js'
 import { miscRoutes } from './routes/misc.js'
 import { SocketHub } from './socket.js'
@@ -36,15 +39,26 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   })
   await app.register(formbody)
   await app.register(cookie)
+  // reply.sendFile/download with range requests, for audio, ebooks and HLS segments. No static routes of its own.
+  await app.register(fastifyStatic, { root: config.metadataPath, serve: false })
 
   const tokens = new TokenManager(db, config.metadataPath)
   const sockets = new SocketHub(db, tokens, app.log)
-  const ctx: Ctx = { db, config, tokens, sockets, settings: createSettingsReader(db, config) }
+  const settings = createSettingsReader(db, config)
+  const playback = new PlaybackManager(db, config, sockets, app.log, () => ({ sortingPrefixes: settings().sortingPrefixes }))
+  sockets.publicUser = (u) => playback.userForPublic(u)
+  const ctx: Ctx = { db, config, tokens, sockets, playback, settings }
+  await playback.removeOrphanStreams().catch((err) => app.log.error({ err }, 'Failed to clean up old streams'))
+  // Upstream closes stale open sessions nightly; hourly costs nothing and frees transcodes sooner.
+  const staleTimer = setInterval(() => void playback.closeStaleOpenSessions(), 60 * 60 * 1000)
+  staleTimer.unref()
 
   await app.register(
     async (root) => {
       await root.register(miscRoutes, ctx)
       await root.register(authRoutes, ctx)
+      await root.register(async (r) => hlsRoutes(r, ctx), { prefix: '/hls' })
+      await root.register(async (r) => publicRoutes(r, ctx), { prefix: '/public' })
       // Plugins get ctx through a closure, so a route prefix never leaks into nested plugins' options.
       await root.register(async (api) => apiRoutes(api, ctx), { prefix: '/api' })
     },
@@ -52,6 +66,10 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   )
 
   sockets.attach(app.server, config.routerBasePath)
-  app.addHook('onClose', async () => sockets.close())
+  app.addHook('onClose', async () => {
+    clearInterval(staleTimer)
+    await playback.shutdown()
+    await sockets.close()
+  })
   return { app, ctx }
 }
