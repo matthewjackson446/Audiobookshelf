@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
+import { attachFeeds, feedToOldJSON, feedToOldJSONMinified } from '../../feeds/manager.js'
 import { libraries, libraryFilterData, librarySettings, libraryStats, libraryToOldJSON } from '../../models/library.js'
 import { itemToOldJSONMinified, loadItems, seriesToOldJSON, type SeriesRow } from '../../models/media.js'
+import { isAdminOrUp } from '../../models/user.js'
 import { sendStatus } from '../../http.js'
 import { queryBooks } from '../../queries/books.js'
 import { queryPodcasts } from '../../queries/podcasts.js'
@@ -118,6 +120,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
         return json
       })
       payload.total = count
+      if (include.includes('rssfeed') || group === 'feed-open') attachFeeds(db, payload.results)
+      if (isAdminOrUp(req.user) && include.includes('share')) attachShares(ctx, payload.results)
     } else {
       const { rows, count } = queryPodcasts(db, {
         libraryId: lr.library.id,
@@ -154,6 +158,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
         return json
       })
       payload.total = count
+      if (include.includes('rssfeed') || group === 'feed-open') attachFeeds(db, payload.results)
     }
     return payload
   })
@@ -161,7 +166,16 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/libraries/:id/personalized', async (req, reply) => {
     const lr = libraryMiddleware(ctx, req, reply)
     if (!lr) return reply
-    return personalizedShelves(db, lr.library, req.user, lr.limit || 10, serialiseOpts(ctx))
+    const shelves = personalizedShelves(db, lr.library, req.user, lr.limit || 10, serialiseOpts(ctx))
+    // Upstream attaches open feeds to the item shelves (not episode shelves) and the recent-series shelf.
+    const include = includes(req)
+    for (const shelf of shelves as { type: string; entities: { id: string; media?: { id: string } }[] }[]) {
+      if (include.includes('rssfeed') && ['book', 'podcast', 'series'].includes(shelf.type)) attachFeeds(db, shelf.entities)
+      // Admins see open shares on the book shelves upstream builds from its item filter (not continue-series or discover).
+      const shareShelf = lr.library.mediaType === 'book' && shelf.type === 'book' && !['continue-series', 'discover'].includes((shelf as { id?: string }).id ?? '')
+      if (shareShelf && isAdminOrUp(req.user) && include.includes('share')) attachShares(ctx, shelf.entities)
+    }
+    return shelves
   })
 
   app.get('/libraries/:id/series', async (req, reply) => {
@@ -182,7 +196,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
     const o = serialiseOpts(ctx)
     const { series, count } = filteredSeries(db, lr.library, req.user, payload.filterBy, payload.sortBy, payload.sortDesc, payload.limit, payload.page * payload.limit, o)
     payload.total = count
-    payload.results = series
+    payload.results = include.includes('rssfeed') ? attachFeeds(db, series as { id: string }[]) : series
     return payload
   })
 
@@ -207,7 +221,10 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
         isFinished: finished.length >= rows.length
       }
     }
-    if (includes(req).includes('rssfeed')) json.rssFeed = null // RSS feeds: milestone 8
+    if (includes(req).includes('rssfeed')) {
+      const feed = ctx.feeds.findFeedForEntityId(series.id)
+      json.rssFeed = feed ? feedToOldJSONMinified(feed) : null
+    }
     return json
   })
 
@@ -231,6 +248,13 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
       .all(db, lr.library.id)
       .map((c) => collectionToOldJSONExpanded(db, c, req.user, o))
       .filter((c) => c)
+    if (include.includes('rssfeed')) {
+      for (const c of list as Record<string, any>[]) {
+        const feed = ctx.feeds.findFeedForEntityId(c.id)
+        // Without its episodes: upstream's include doesn't load them.
+        if (feed) c.rssFeed = feedToOldJSON({ ...feed, feedEpisodes: [] })
+      }
+    }
     payload.total = list.length
     if (payload.limit) list = list.slice(payload.page * payload.limit, payload.page * payload.limit + payload.limit)
     payload.results = list
@@ -306,4 +330,12 @@ export async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
     payload.episodes = recentEpisodes(db, lr.library, req.user, payload.limit, payload.page * payload.limit)
     return payload
   })
+}
+
+/** Sets `mediaItemShare` on each book item JSON that has an open share. */
+function attachShares(ctx: Ctx, list: { media?: { id: string } }[]) {
+  for (const x of list) {
+    const share = x.media ? ctx.shares.findByMediaItemId(x.media.id) : null
+    if (share) (x as Record<string, unknown>).mediaItemShare = share
+  }
 }

@@ -105,6 +105,13 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    queue, where matches wait for approval instead of writing straight away, is still to come.)*
 8. **The rest of parity:** RSS feeds out, shares, backups, notifications, email to e-reader, OIDC, ab-merge,
    metadata embedding, tools, logs, cache.
+   *(done: every route upstream registers is now served. RSS feeds use upstream's rss library; shares, backups
+   (the same zip format both ways, restore without a restart), notifications through Apprise, email to e-readers
+   through our own SMTP client, M4B encoding and metadata embedding with ffmpeg, daily logs with live socket
+   listeners, cache purges, and OpenID Connect sign-in with our own client (no openid-client or passport). Contract
+   tests compare feeds, shares, backups, notifications and email (against fake Apprise and SMTP servers in the
+   official server's container), tools (probing the encoded files), and auth settings and the OpenID routes with the
+   official server; whole OpenID sign-ins, web and mobile, run against a fake provider in the unit tests.)*
 9. **Admin UI in Shelf** (can start alongside 4 and grow with each milestone).
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
 

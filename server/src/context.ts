@@ -2,6 +2,12 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { TokenManager } from './auth/tokens.js'
 import type { Config } from './config.js'
 import type { Db } from './db/index.js'
+import type { BackupManager } from './backups/manager.js'
+import type { NotificationManager } from './notifications/manager.js'
+import type { AbMergeManager, AudioMetadataManager } from './tools/manager.js'
+import type { LogManager } from './logs.js'
+import type { RssFeedManager } from './feeds/manager.js'
+import type { ShareManager } from './shares/manager.js'
 import type { CoverSearchManager } from './metadata/coverSearch.js'
 import type { QuickMatcher } from './metadata/quickMatch.js'
 import { getServerSettings, type ServerSettings } from './db/settings.js'
@@ -28,6 +34,13 @@ export interface Ctx {
   podcasts: PodcastManager
   matcher: QuickMatcher
   coverSearch: CoverSearchManager
+  feeds: RssFeedManager
+  shares: ShareManager
+  backups: BackupManager
+  notifications: NotificationManager
+  abMerge: AbMergeManager
+  logs: LogManager
+  audioMetadata: AudioMetadataManager
   settings(): ServerSettings
 }
 

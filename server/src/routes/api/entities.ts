@@ -1,11 +1,12 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
+import { feedToOldJSONMinified } from '../../feeds/manager.js'
 import { sendStatus } from '../../http.js'
 import { serveImage } from '../../images.js'
 import { authorToOldJSON, canAccessItem, itemToOldJSON, itemToOldJSONExpanded, itemToOldJSONMinified, loadItem, loadItems, seriesToOldJSON, type AuthorRow, type LoadedBook, type SeriesRow } from '../../models/media.js'
 import { toOldMediaProgress, type MediaProgressRow } from '../../models/mediaProgress.js'
-import { canAccessLibrary } from '../../models/user.js'
+import { canAccessLibrary, isAdminOrUp } from '../../models/user.js'
 import { queryBooks } from '../../queries/books.js'
 import { naturalSortAsc } from '../../util/text.js'
 import { qs, serialiseOpts } from './libraryContext.js'
@@ -37,8 +38,13 @@ export async function entityRoutes(app: FastifyInstance, ctx: Ctx) {
         })
         json.userMediaProgress = match ? toOldMediaProgress(match) : null
       }
-      // RSS feeds arrive in milestone 8; until then no item has one.
-      if (include.includes('rssfeed')) json.rssFeed = null
+      if (include.includes('rssfeed')) {
+        const feed = ctx.feeds.findFeedForEntityId(item.row.id)
+        json.rssFeed = feed ? feedToOldJSONMinified(feed) : null
+      }
+      if (item.media.kind === 'book' && isAdminOrUp(req.user) && include.includes('share')) {
+        ;(json as Record<string, unknown>).mediaItemShare = ctx.shares.findByMediaItemId(item.media.row.id)
+      }
       if (item.media.kind === 'podcast' && include.includes('downloads')) {
         const out = json as Record<string, unknown>
         out.episodeDownloadsQueued = ctx.podcasts.getEpisodeDownloadsInQueue(item.row.id).map((d) => d.toJSONForClient())
@@ -129,7 +135,10 @@ export async function entityRoutes(app: FastifyInstance, ctx: Ctx) {
         isFinished: finished.length === rows.length
       }
     }
-    if (include.includes('rssfeed')) json.rssFeed = null // RSS feeds: milestone 8
+    if (include.includes('rssfeed')) {
+      const feed = ctx.feeds.findFeedForEntityId(series.id)
+      json.rssFeed = feed ? feedToOldJSONMinified(feed) : null
+    }
     return json
   })
 }

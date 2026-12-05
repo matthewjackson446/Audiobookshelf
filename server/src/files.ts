@@ -1,5 +1,6 @@
 import path from 'node:path'
-import type { FastifyReply } from 'fastify'
+import archiver from 'archiver'
+import type { FastifyBaseLogger, FastifyReply } from 'fastify'
 import { audioMimeTypeFromExt } from './playback/stream.js'
 
 /** Upstream's encodeUriPath: a file path as a URL path, so characters like # survive. */
@@ -48,4 +49,17 @@ export async function sendMediaFile(reply: FastifyReply, filePath: string, o: Se
   const base = path.basename(filePath)
   if (o.download !== undefined) reply.header('content-disposition', attachmentHeader(o.download))
   return reply.sendFile(base, dir, { dotfiles: 'allow', contentType: !type })
+}
+
+/** Sends a folder as a stored (uncompressed) zip, as upstream's zipHelpers.zipDirectoryPipe (audio doesn't compress). */
+export function sendDirectoryZip(reply: FastifyReply, dir: string, fileName: string, log: FastifyBaseLogger) {
+  const archive = archiver('zip', { zlib: { level: 0 } })
+  archive.on('warning', (err) => log.warn({ err }, 'Archiver warning'))
+  archive.on('error', (err) => {
+    log.error({ err }, 'Archiver error')
+    reply.raw.destroy(err)
+  })
+  archive.directory(dir, false)
+  void archive.finalize()
+  return reply.header('content-disposition', attachmentHeader(fileName)).type('application/zip').send(archive)
 }

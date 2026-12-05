@@ -27,7 +27,7 @@ interface Res {
 
 export type Dual = ReturnType<typeof dualHarness>
 
-export function dualHarness() {
+export function dualHarness(env: Record<string, string> = {}) {
   // Read in beforeAll: the describe block is collected even when skipped, where the file may not exist.
   let details: ReturnType<typeof absDetails> | null = null
   let ours: TestServer
@@ -171,7 +171,7 @@ export function dualHarness() {
         db.prepare(`UPDATE ${table} SET coverPath = ? WHERE id = ?`).run(local, row.id)
       }
     }
-    ours = await startTestServer({ METADATA_PATH: path.join(dir, 'metadata'), CONFIG_PATH: dir }, db)
+    ours = await startTestServer({ METADATA_PATH: path.join(dir, 'metadata'), CONFIG_PATH: dir, ...env }, db)
 
     const list = async (lib: string) => json(await theirs('GET', `/api/libraries/${lib}/items?minified=0`)).results as any[]
     const books = await list(details!.bookLibraryId)

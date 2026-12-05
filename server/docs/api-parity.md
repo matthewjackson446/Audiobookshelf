@@ -19,8 +19,6 @@ allowed for in the contract tests, and listed here.
   appear in the menus until then. We work it out on each request; `loadedAt` is always now.
 - **Covers are resized with sharp, not ffmpeg.** The same sizes and formats, and the same cache file names under
   `metadata/cache/covers` and `metadata/cache/images`, but not byte-identical images.
-- **RSS feeds and shares** (milestone 8): until then `include=rssfeed` gives `rssFeed: null`, and
-  `include=share` adds nothing.
 - **Progress values are numbers.** A non-numeric progress field (say `ebookProgress: 'x'`) is stored as null;
   upstream stores the raw string. A progress payload can only set progress fields, never `id`, `userId`,
   `mediaItemId` or `extraData`.
@@ -31,7 +29,6 @@ allowed for in the contract tests, and listed here.
 - **Session lists tie-break on rowid**, so admin session pages are stable when sort keys tie.
 - **Transcoding runs ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments, segment length and
   playlist; segments come out byte-for-byte the same size.
-- **Shares** (milestone 8): `/api/sessions/open` returns `shareSessions: []` until then.
 - **Fixes from upstream after v2.38.0 are kept.** Some write routes were ported from upstream's code a day past
   the release, which has these fixes; v2.38.0 itself does not:
   - Author descriptions are sanitised like book descriptions (v2.38.0 stores `<script>` as sent).
@@ -59,15 +56,51 @@ allowed for in the contract tests, and listed here.
   `https_proxy`/`no_proxy` honoured the same way. Where it differs:
   - **Custom metadata providers** came in with milestone 7, not 8, since matching needs them.
   - **The match review queue** (an improvement) is still to come; matching writes straight away, as upstream.
-- **Embed-metadata queue** (milestone 7): `GET /api/tasks?include=queue` gives `embedMetadata: []` until then.
+- **RSS feeds** use upstream's own rss and xml libraries (`src/vendor/abs/rss`), and the Feed and FeedEpisode models
+  and RssFeedManager ported to raw SQL, quirks included: audiobook episode dates are local time labelled GMT, feed
+  episodes come back in id order, a collection's `rssFeed` has no episodes, and a series that empties has its feed
+  removed without a `rss_feed_closed` event. Where it differs:
+  - **A feed with no cover points at `/Logo.png`**, which the official server serves from its web client; we serve
+    no web client, so podcast apps show no artwork for those feeds.
+- **Media item shares** are upstream's ShareManager: open shares and their playback sessions live in memory, expiry
+  timers included, and the public page sets the same `share_session_id` cookie. Where it differs:
+  - **Share track URLs carry no base path by default.** The official server's base path defaults to `/audiobookshelf`
+    (set in its index.js, with unprefixed URLs rewritten), so its track URLs start `/audiobookshelf/public/share/`;
+    ours has no base path unless `ROUTER_BASE_PATH` is set, and the URLs start `/public/share/`. Both resolve.
 - **Podcasts** use upstream's own feed parser, episode matching (Fuse.js), OPML reader and writer and iTunes
   client, copied as `src/vendor/abs/podcast` (iTunes now under `metadata`), with feed HTTP going through our
   SSRF-guarded fetch. Where it differs:
   - **Episode downloads run ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments and tags.
   - **Auto-download schedules recover from an emptied cron.** Upstream leaves a schedule marked as running once
     every podcast on it has been removed, so a podcast later put back on that schedule is never checked again.
-  - **Notifications for downloaded episodes** wait for notifications (milestone 8).
   - **`GET /api/search/podcast`** asks iTunes, so the contract tests compare only its validation, not results.
+- **Backups** are upstream's BackupManager: the same zip (the database, `metadata-items`, `metadata-authors` and a
+  `details` file), so a backup from either server restores on the other. The database goes in through SQLite's
+  online backup instead of a file copy. Restoring imports the backup's database in place and reloads shares,
+  notifications and crons without a restart.
+- **Notifications** keep their settings in memory as upstream does (so a new notification's `type` stays `null`
+  until a restart, as upstream's does), and post to Apprise with fetch.
+- **Email to e-readers** uses our own SMTP client (`src/email/smtp.ts`: implicit TLS or STARTTLS, AUTH PLAIN or
+  LOGIN, MIME with attachments) instead of nodemailer. The contract tests compare the messages both servers send to
+  a fake SMTP server.
+- **M4B encoding and metadata embedding** run ffmpeg directly with the arguments upstream's fluent-ffmpeg builds.
+- **Logs** come from pino (Fastify's logger). Each line is also written to `metadata/logs/daily/YYYY-MM-DD.txt` in
+  upstream's format, served by `/api/logger-data`, and sent to admin sockets that `set_log_listener`. Scanner logs
+  (`metadata/logs/scans`) are not written.
+- **OpenID Connect** uses our own client (`src/auth/oidc.ts`: PKCE, the code exchange with `client_secret_basic`,
+  ID tokens checked against the provider's JWKS with node:crypto, userinfo) instead of openid-client and passport.
+  The sign-in session is an in-memory store behind a `connect.sid` cookie, as express-session's. Where it differs:
+  - **Turning OpenID on needs a complete configuration.** Upstream saves `openid` in `authActiveAuthMethods` even
+    with settings missing, and drops it on restart; ours drops it straight away.
+  - **A cleared group or permissions claim reads back as `''`.** Upstream keeps `null` until it restarts.
+  - **Error redirects keep the base path** (`/audiobookshelf/login?error=…`). Upstream sends `/login?error=…` and
+    relies on rewriting unprefixed URLs, which we don't do.
+  - **No subfolder setting means no subfolder.** Upstream builds `undefined/auth/openid/callback` when
+    `authOpenIDSubfolderForRedirectURLs` was never saved.
+  - **`/auth/openid` is refused while OpenID is off** (500 `OpenID Connect is not enabled`). Upstream starts a
+    sign-in that its callback then cannot finish.
+  - **Rate limiting.** Upstream allows 40 requests per 10 minutes to `/login`, `/auth/refresh` and `/auth/openid*`
+    from one address, counting successes too. Ours counts only failed `/login` attempts and doesn't limit the OpenID routes.
 - **Item zips** are built by archiver with no compression, as upstream, so the same files in the same order; the
   bytes differ only in entry times.
 
@@ -75,27 +108,27 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /login` (contract)
 - [x] `POST /logout`
 - [x] `POST /auth/refresh`
-- [ ] `GET /auth/openid`
-- [ ] `GET /auth/openid/callback`
-- [ ] `GET /auth/openid/mobile-redirect`
-- [ ] `GET /auth/openid/config`
+- [x] `GET /auth/openid` (contract)
+- [x] `GET /auth/openid/callback` (contract)
+- [x] `GET /auth/openid/mobile-redirect` (contract)
+- [x] `GET /auth/openid/config` (contract)
 - [x] `POST /init`
 - [x] `GET /status` (contract)
 - [x] `GET /ping`
 - [x] `GET /healthcheck`
 - [x] `GET /hls/:stream/:file` (contract)
-- [ ] `GET /feed/:slug`
-- [ ] `GET /feed/:slug/cover*`
-- [ ] `GET /feed/:slug/item/:episodeId/*`
-- [ ] `GET /public/share/:slug`
-- [ ] `GET /public/share/:slug/track/:index`
-- [ ] `GET /public/share/:slug/cover`
-- [ ] `GET /public/share/:slug/download`
-- [ ] `PATCH /public/share/:slug/progress`
+- [x] `GET /feed/:slug` (contract)
+- [x] `GET /feed/:slug/cover*` (contract)
+- [x] `GET /feed/:slug/item/:episodeId/*` (contract)
+- [x] `GET /public/share/:slug` (contract)
+- [x] `GET /public/share/:slug/track/:index` (contract)
+- [x] `GET /public/share/:slug/cover` (contract)
+- [x] `GET /public/share/:slug/download` (contract)
+- [x] `PATCH /public/share/:slug/progress` (contract)
 - [x] `GET /public/session/:id/track/:index` (contract)
 - [x] socket.io in: `auth`, `ping`, `message_all_users` (plus `init`, `auth_failed`, `pong`, `user_online`, `user_offline` out)
 - [x] socket.io in: `search_covers`, `cancel_cover_search` (contract)
-- [ ] socket.io in: `cancel_scan`, `set_log_listener`, `remove_log_listener`; every other server event out
+- [x] socket.io in: `cancel_scan`, `set_log_listener`, `remove_log_listener` (plus `log` out)
 
 ## /api/api-keys
 - [x] `GET /api/api-keys`
@@ -104,8 +137,8 @@ allowed for in the contract tests, and listed here.
 - [x] `DELETE /api/api-keys/:id`
 
 ## /api/auth-settings
-- [ ] `GET /api/auth-settings`
-- [ ] `PATCH /api/auth-settings`
+- [x] `GET /api/auth-settings` (contract)
+- [x] `PATCH /api/auth-settings` (contract)
 
 ## /api/authorize
 - [x] `POST /api/authorize` (contract)
@@ -120,17 +153,17 @@ allowed for in the contract tests, and listed here.
 - [x] `DELETE /api/authors/:id/image` (contract)
 
 ## /api/backups
-- [ ] `GET /api/backups`
-- [ ] `POST /api/backups`
-- [ ] `DELETE /api/backups/:id`
-- [ ] `GET /api/backups/:id/download`
-- [ ] `GET /api/backups/:id/apply`
-- [ ] `POST /api/backups/upload`
-- [ ] `PATCH /api/backups/path`
+- [x] `GET /api/backups` (contract)
+- [x] `POST /api/backups` (contract)
+- [x] `DELETE /api/backups/:id` (contract)
+- [x] `GET /api/backups/:id/download` (contract)
+- [x] `GET /api/backups/:id/apply` (contract)
+- [x] `POST /api/backups/upload` (contract)
+- [x] `PATCH /api/backups/path` (contract)
 
 ## /api/cache
-- [ ] `POST /api/cache/purge`
-- [ ] `POST /api/cache/items/purge`
+- [x] `POST /api/cache/purge` (contract)
+- [x] `POST /api/cache/items/purge` (contract)
 
 ## /api/collections
 - [x] `POST /api/collections` (contract)
@@ -149,18 +182,18 @@ allowed for in the contract tests, and listed here.
 - [x] `DELETE /api/custom-metadata-providers/:id` (contract)
 
 ## /api/emails
-- [ ] `GET /api/emails/settings`
-- [ ] `PATCH /api/emails/settings`
-- [ ] `POST /api/emails/test`
-- [ ] `POST /api/emails/ereader-devices`
-- [ ] `POST /api/emails/send-ebook-to-device`
+- [x] `GET /api/emails/settings` (contract)
+- [x] `PATCH /api/emails/settings` (contract)
+- [x] `POST /api/emails/test` (contract)
+- [x] `POST /api/emails/ereader-devices` (contract)
+- [x] `POST /api/emails/send-ebook-to-device` (contract)
 
 ## /api/feeds
-- [ ] `GET /api/feeds`
-- [ ] `POST /api/feeds/item/:itemId/open`
-- [ ] `POST /api/feeds/collection/:collectionId/open`
-- [ ] `POST /api/feeds/series/:seriesId/open`
-- [ ] `POST /api/feeds/:id/close`
+- [x] `GET /api/feeds` (contract)
+- [x] `POST /api/feeds/item/:itemId/open` (contract)
+- [x] `POST /api/feeds/collection/:collectionId/open` (contract)
+- [x] `POST /api/feeds/series/:seriesId/open` (contract)
+- [x] `POST /api/feeds/:id/close` (contract)
 
 ## /api/filesystem
 - [x] `GET /api/filesystem` (contract)
@@ -230,7 +263,7 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/libraries/:id/download` (contract)
 
 ## /api/logger-data
-- [ ] `GET /api/logger-data`
+- [x] `GET /api/logger-data`
 
 ## /api/me
 - [x] `GET /api/me`
@@ -255,19 +288,19 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/me/series/:id/remove-from-continue-listening` (contract)
 - [x] `GET /api/me/series/:id/readd-to-continue-listening` (contract)
 - [x] `GET /api/me/stats/year/:year` (contract)
-- [ ] `POST /api/me/ereader-devices`
+- [x] `POST /api/me/ereader-devices` (contract)
 
 ## /api/notificationdata
-- [ ] `GET /api/notificationdata`
+- [x] `GET /api/notificationdata` (contract)
 
 ## /api/notifications
-- [ ] `GET /api/notifications`
-- [ ] `PATCH /api/notifications`
-- [ ] `GET /api/notifications/test`
-- [ ] `POST /api/notifications`
-- [ ] `DELETE /api/notifications/:id`
-- [ ] `PATCH /api/notifications/:id`
-- [ ] `GET /api/notifications/:id/test`
+- [x] `GET /api/notifications` (contract)
+- [x] `PATCH /api/notifications` (contract)
+- [x] `GET /api/notifications/test` (contract)
+- [x] `POST /api/notifications` (contract)
+- [x] `DELETE /api/notifications/:id` (contract)
+- [x] `PATCH /api/notifications/:id` (contract)
+- [x] `GET /api/notifications/:id/test` (contract)
 
 ## /api/playlists
 - [x] `POST /api/playlists` (contract)
@@ -325,8 +358,8 @@ allowed for in the contract tests, and listed here.
 - [x] `PATCH /api/settings` (contract)
 
 ## /api/share
-- [ ] `POST /api/share/mediaitem`
-- [ ] `DELETE /api/share/mediaitem/:id`
+- [x] `POST /api/share/mediaitem` (contract)
+- [x] `DELETE /api/share/mediaitem/:id` (contract)
 
 ## /api/sorting-prefixes
 - [x] `PATCH /api/sorting-prefixes` (contract)
@@ -344,10 +377,10 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/tasks` (contract)
 
 ## /api/tools
-- [ ] `POST /api/tools/item/:id/encode-m4b`
-- [ ] `DELETE /api/tools/item/:id/encode-m4b`
-- [ ] `POST /api/tools/item/:id/embed-metadata`
-- [ ] `POST /api/tools/batch/embed-metadata`
+- [x] `POST /api/tools/item/:id/encode-m4b` (contract)
+- [x] `DELETE /api/tools/item/:id/encode-m4b` (contract)
+- [x] `POST /api/tools/item/:id/embed-metadata` (contract)
+- [x] `POST /api/tools/batch/embed-metadata` (contract)
 
 ## /api/upload
 - [x] `POST /api/upload` (contract)

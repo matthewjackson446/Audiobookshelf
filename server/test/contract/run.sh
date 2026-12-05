@@ -31,3 +31,19 @@ ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PODCASTS=1 npx vitest run test/contrac
 # Metadata providers and matching: canned providers in the container (its HTTPS_PROXY) and here, on another copy.
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_METADATA=1 npx vitest run test/contract/metadata.contract.test.ts
+# RSS feeds and shares: opened, served, rebuilt and closed on both, on another copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_SHARING=1 npx vitest run test/contract/sharing.contract.test.ts
+# Backups and cache purges: created, downloaded, uploaded both ways, and the official server's restored on ours.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_BACKUPS=1 npx vitest run test/contract/backups.contract.test.ts
+# Notifications and email: a fake Apprise API and SMTP server in the container and here, on another copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_NOTIFICATIONS=1 npx vitest run test/contract/notifications.contract.test.ts
+# Tools: M4B encode and metadata embed on a throwaway library in the container and its copy here.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_TOOLS=1 npx vitest run test/contract/tools.contract.test.ts
+# Auth settings and the OpenID routes: the official server's settings are put back afterwards. Its auth routes
+# allow 40 requests per 10 minutes, so this runs once per window.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_AUTH=1 npx vitest run test/contract/auth.contract.test.ts

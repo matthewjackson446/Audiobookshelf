@@ -12,6 +12,8 @@ import { Scanner, configureScanRuntime } from './scanner/libraryScanner.js'
 import { TaskManager } from './scanner/tasks.js'
 import { PodcastManager } from './podcasts/manager.js'
 import { configureMetadataRuntime } from './metadata/abs.js'
+import { RssFeedManager } from './feeds/manager.js'
+import { ShareManager } from './shares/manager.js'
 import { CoverSearchManager } from './metadata/coverSearch.js'
 import { QuickMatcher } from './metadata/quickMatch.js'
 import { configurePodcastRuntime } from './podcasts/abs.js'
@@ -20,7 +22,13 @@ import { apiRoutes } from './routes/api/index.js'
 import { hlsRoutes, publicRoutes } from './routes/playback.js'
 import { authRoutes } from './routes/auth.js'
 import { miscRoutes } from './routes/misc.js'
+import { publicFeedRoutes } from './routes/feed.js'
+import { publicShareRoutes } from './routes/shares.js'
 import { SocketHub } from './socket.js'
+import { LogManager } from './logs.js'
+import { BackupManager } from './backups/manager.js'
+import { NotificationManager } from './notifications/manager.js'
+import { AbMergeManager, AudioMetadataManager } from './tools/manager.js'
 
 export interface App {
   app: FastifyInstance
@@ -28,8 +36,11 @@ export interface App {
 }
 
 export async function buildApp(config: Config, db: Db, opts: { logger?: boolean } = {}): Promise<App> {
+  const logs = new LogManager(config.metadataPath)
+  const initialLevel = process.env.LOG_LEVEL ?? (config.isDev ? 'debug' : 'info')
+  logs.logLevel = ({ trace: 0, debug: 1, info: 2, warn: 3, error: 4, fatal: 5 } as Record<string, number>)[initialLevel] ?? 2
   const app = Fastify({
-    logger: opts.logger === false ? false : { level: process.env.LOG_LEVEL ?? (config.isDev ? 'debug' : 'info') },
+    logger: opts.logger === false ? false : { level: initialLevel, stream: logs.stream },
     // Clients send large progress-sync and upload bodies.
     bodyLimit: 50 * 1024 * 1024,
     trustProxy: true
@@ -75,7 +86,16 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   const playback = new PlaybackManager(db, config, sockets, app.log, () => ({ sortingPrefixes: settings().sortingPrefixes }))
   sockets.publicUser = (u) => playback.userForPublic(u)
   const tasks = new TaskManager(sockets)
-  const ctx = { db, config, tokens, sockets, playback, settings, log: app.log, tasks } as Ctx
+  const ctx = { db, config, tokens, sockets, playback, settings, log: app.log, tasks, logs } as Ctx
+  // Daily log files and the server's log level (unless LOG_LEVEL fixes it).
+  logs.onLevelChange = (level) => (app.log.level = level)
+  logs.init(settings().loggerDailyLogsToKeep)
+  if (!process.env.LOG_LEVEL) logs.setLogLevel(settings().logLevel)
+  sockets.logListeners = {
+    add: (socket, level) => logs.addSocketListener(socket, level),
+    remove: (id) => logs.removeSocketListener(id),
+    isValidLevel: (level) => LogManager.isValidLevel(level)
+  }
   ctx.scanner = new Scanner(ctx)
   ctx.watcher = new FolderWatcher(ctx)
   ctx.libraryCrons = new LibraryScanCrons(ctx)
@@ -88,6 +108,17 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   configureMetadataRuntime(ctx)
   ctx.matcher = new QuickMatcher(ctx)
   ctx.coverSearch = new CoverSearchManager(ctx)
+  ctx.feeds = new RssFeedManager(ctx)
+  ctx.feeds.init()
+  ctx.shares = new ShareManager(ctx)
+  ctx.shares.init()
+  ctx.notifications = new NotificationManager(ctx)
+  ctx.abMerge = new AbMergeManager(ctx)
+  ctx.audioMetadata = new AudioMetadataManager(ctx)
+  ctx.backups = new BackupManager(ctx)
+  ctx.backups.onBackupCompleted = (b, n, removed) => ctx.notifications.onBackupCompleted(b, n, removed)
+  ctx.backups.onBackupFailed = (msg) => ctx.notifications.onBackupFailed(msg)
+  await ctx.backups.init()
   sockets.coverSearch = {
     start: (socket, user, payload) => ctx.coverSearch.handleSocketSearch(socket, user, payload),
     cancel: (socket, user, requestId) => ctx.coverSearch.handleSocketCancel(socket, user, requestId)
@@ -99,7 +130,10 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   } else ctx.watcher.init()
   await playback.removeOrphanStreams().catch((err) => app.log.error({ err }, 'Failed to clean up old streams'))
   // Upstream closes stale open sessions nightly; hourly costs nothing and frees transcodes sooner.
-  const staleTimer = setInterval(() => void playback.closeStaleOpenSessions(), 60 * 60 * 1000)
+  const staleTimer = setInterval(() => {
+    void playback.closeStaleOpenSessions()
+    ctx.shares.closeStaleOpenShareSessions()
+  }, 60 * 60 * 1000)
   staleTimer.unref()
 
   await app.register(
@@ -108,6 +142,8 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
       await root.register(authRoutes, ctx)
       await root.register(async (r) => hlsRoutes(r, ctx), { prefix: '/hls' })
       await root.register(async (r) => publicRoutes(r, ctx), { prefix: '/public' })
+      await root.register(async (r) => publicShareRoutes(r, ctx), { prefix: '/public' })
+      await root.register(async (r) => publicFeedRoutes(r, ctx))
       // Plugins get ctx through a closure, so a route prefix never leaks into nested plugins' options.
       await root.register(async (api) => apiRoutes(api, ctx), { prefix: '/api' })
     },
@@ -121,6 +157,10 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     ctx.libraryCrons.close()
     ctx.podcasts.close()
     ctx.coverSearch.cancelAll()
+    ctx.shares.close()
+    ctx.backups.close()
+    ctx.notifications.close()
+    ctx.abMerge.close()
     await playback.shutdown()
     await sockets.close()
   })

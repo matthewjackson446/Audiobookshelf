@@ -1,6 +1,7 @@
 // Shelf Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's CollectionController and PlaylistController (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: Fastify routes and raw SQL in place of Express and Sequelize.
+import { feedToOldJSON } from '../../feeds/manager.js'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Ctx } from '../../context.js'
@@ -151,6 +152,11 @@ export async function collectionRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!c) return reply
     const json = expandCollection(c, req.user)
     if (!json) return sendStatus(reply, 404)
+    // ?include=rssfeed adds the open feed, without its episodes (upstream loads the feed alone).
+    if (String((req.query as Record<string, unknown>).include ?? '').split(',').includes('rssfeed')) {
+      const feed = ctx.feeds.findFeedForEntityId(c.id)
+      if (feed) (json as Record<string, unknown>).rssFeed = feedToOldJSON({ ...feed, feedEpisodes: [] })
+    }
     return json
   })
 
@@ -212,8 +218,7 @@ export async function collectionRoutes(app: FastifyInstance, ctx: Ctx) {
     const c = collectionMiddleware(req, reply)
     if (!c) return reply
     const json = expandCollection(c, req.user)
-    // RSS feeds for the collection close with it (milestone 8).
-    db.prepare("DELETE FROM feeds WHERE entityId = ? AND entityType = 'collection'").run(c.id)
+    ctx.feeds.closeFeedForEntityId(c.id)
     if (json) sockets.clientEmitter(req.user.id, 'collection_removed', json)
     db.prepare('DELETE FROM collections WHERE id = ?').run(c.id)
     return sendStatus(reply, 200)

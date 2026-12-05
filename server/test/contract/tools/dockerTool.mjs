@@ -33,7 +33,27 @@ export function run(tool, args) {
     if (keepRemote) spawnSync('docker', ['exec', container, 'mkdir', '-p', path.posix.dirname(remoteOutput)], { stdio: 'ignore', env })
     mapped = [...mapped.slice(0, -1), remoteOutput]
   }
+  // Inputs outside the mapped folder (an ffmetadata file or concat list in the metadata cache) are copied in; a concat
+  // list's own paths are mapped first.
+  const copiedIn = []
+  for (let i = 0; i < args.length - 1; i++) {
+    if (args[i] !== '-i') continue
+    const local = args[i + 1]
+    if (mapped[i + 1] !== local || !fs.existsSync(local) || !fs.statSync(local).isFile()) continue
+    let source = local
+    if (args[i - 1] === 'concat') {
+      const text = fs.readFileSync(local, 'utf8').replace(/^file '(.*)'$/gm, (_, p) => `file '${toRemote(p.replace(/'\''/g, "'"))}'`)
+      source = `${local}.shim`
+      fs.writeFileSync(source, text)
+    }
+    const remote = `/tmp/shim-in-${randomBytes(6).toString('hex')}${path.extname(local)}`
+    spawnSync('docker', ['cp', source, `${container}:${remote}`], { stdio: 'ignore', env })
+    if (source !== local) fs.rmSync(source, { force: true })
+    mapped[i + 1] = remote
+    copiedIn.push(remote)
+  }
   const r = spawnSync('docker', ['exec', ...(stdin ? ['-i'] : []), container, tool, ...mapped], { stdio: [stdin ? 'inherit' : 'ignore', 'inherit', 'inherit'], env })
+  if (copiedIn.length) spawnSync('docker', ['exec', container, 'rm', '-f', ...copiedIn], { stdio: 'ignore', env })
   if (r.status !== 0) process.exit(r.status ?? 1)
   if (localOutput) {
     fs.mkdirSync(path.dirname(localOutput), { recursive: true })

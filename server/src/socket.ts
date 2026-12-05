@@ -28,6 +28,12 @@ export class SocketHub {
     start(socket: Socket, user: User | undefined, payload: unknown): void
     cancel(socket: Socket, user: User | undefined, requestId: unknown): void
   } = { start() {}, cancel() {} }
+  /** set_log_listener and remove_log_listener. Set once the log manager exists. */
+  logListeners: { add(socket: Socket, level: number): void; remove(socketId: string): void; isValidLevel(level: unknown): boolean } = {
+    add() {},
+    remove() {},
+    isValidLevel: () => false
+  }
 
   constructor(
     private readonly db: Db,
@@ -64,8 +70,15 @@ export class SocketHub {
     socket.on('message_all_users', (payload: { message?: string } | undefined) => {
       if (client.user && isAdminOrUp(client.user)) this.emitter('admin_message', payload?.message || '')
     })
+    socket.on('set_log_listener', (level: unknown) => {
+      if (!client.user || !isAdminOrUp(client.user)) return void this.log.warn(`[SocketAuthority] Unauthorized set_log_listener socket event from socket ${socket.id}`)
+      if (!this.logListeners.isValidLevel(level)) return void this.log.warn(`[SocketAuthority] Invalid set_log_listener level from socket ${socket.id}`)
+      this.logListeners.add(socket, level as number)
+    })
+    socket.on('remove_log_listener', () => this.logListeners.remove(socket.id))
     socket.on('disconnect', (reason) => {
       this.clients.delete(socket.id)
+      this.logListeners.remove(socket.id)
       if (client.user) {
         this.adminEmitter('user_offline', this.publicUser(client.user))
         this.log.info(`Socket ${socket.id} of "${client.user.username}" disconnected after ${Date.now() - client.connectedAt}ms (${reason})`)

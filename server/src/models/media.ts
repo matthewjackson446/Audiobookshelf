@@ -316,7 +316,7 @@ export const bookAuthorNameLF = (b: LoadedBook) => (b.authors.length ? b.authors
 export const bookSeriesName = (b: LoadedBook) =>
   b.series.length ? b.series.map((s) => (s.sequence ? `${s.series.name} #${s.sequence}` : s.series.name)).join(', ') : ''
 
-function bookTracks(b: LoadedBook, libraryItemId: string) {
+export function bookTracks(b: LoadedBook, libraryItemId: string) {
   let startOffset = 0
   return includedAudioFiles(b).map((af) => {
     const track = structuredClone(af) as AudioFile & { title?: string; startOffset?: number; contentUrl?: string }

@@ -378,7 +378,7 @@ export function deleteLibraryItem(ctx: Ctx, item: LoadedItem) {
   const mediaItemIds = item.media.kind === 'podcast' ? (item.media.episodes ?? []).map((e) => e.id) : [item.media.row.id]
   if (mediaItemIds.length) db.prepare(`DELETE FROM mediaProgresses WHERE mediaItemId IN (${placeholders(mediaItemIds.length)})`).run(...mediaItemIds)
   removeMediaItemsFromPlaylists(ctx, mediaItemIds)
-  db.prepare('DELETE FROM feeds WHERE entityId = ?').run(item.row.id)
+  ctx.feeds.closeFeedForEntityId(item.row.id)
   purgeImageCache(ctx, item.row.id)
   fs.rmSync(path.join(ctx.config.metadataPath, 'items', item.row.id), { recursive: true, force: true })
   db.transaction(() => {

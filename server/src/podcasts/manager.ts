@@ -434,7 +434,8 @@ export class PodcastManager {
       ...episodeToOldJSONExpanded(episodeRow, itemRow.id),
       libraryItem: itemToOldJSONExpanded(item, { sortingPrefixes: ctx.settings().sortingPrefixes })
     })
-    // Upstream also notifies (notifications arrive with milestone 8).
+    // Notifications only for auto-downloaded episodes.
+    if (dl.isAutoDownload) ctx.notifications.onPodcastEpisodeDownloaded(itemRow, { ...podcast, tags: parseJson(podcast.tags, []), genres: parseJson(podcast.genres, []) }, episodeRow)
     return true
   }
 
@@ -533,8 +534,10 @@ export class PodcastManager {
         this.ctx.log.error(`[PodcastManager] runEpisodeCheck ${fails} failed attempts at checking episodes for "${item.podcast.title}" - disabling auto download`)
         autoDownload = false
         delete this.failedCheckMap[itemId]
+        this.ctx.notifications.onRSSFeedDisabled(item.podcast.feedURL, fails, item.podcast.title)
       } else {
         this.ctx.log.warn(`[PodcastManager] runEpisodeCheck ${fails} failed attempts at checking episodes for "${item.podcast.title}"`)
+        this.ctx.notifications.onRSSFeedFailed(item.podcast.feedURL, fails, item.podcast.title)
       }
     } else {
       delete this.failedCheckMap[itemId]

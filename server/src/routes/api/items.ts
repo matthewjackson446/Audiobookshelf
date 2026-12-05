@@ -1,14 +1,14 @@
 // Shelf Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's LibraryItemController (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: Fastify routes and raw SQL in place of Express and Sequelize.
+import { ffMetadataObject } from '../../tools/ffmpeg.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import archiver from 'archiver'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Ctx } from '../../context.js'
 import { downloadCoverFromUrl, uploadCover, validateCoverPath, type CoverResult } from '../../covers.js'
 import { parseJson, toDbBool, toDbDate } from '../../db/values.js'
-import { attachmentHeader, sendMediaFile } from '../../files.js'
+import { sendDirectoryZip, sendMediaFile } from '../../files.js'
 import { sendStatus, sendText } from '../../http.js'
 import {
   checkRemoveAuthorsWithNoBooks,
@@ -98,19 +98,7 @@ export async function itemRoutes(app: FastifyInstance, ctx: Ctx) {
       return sendMediaFile(reply, itemPath, { download: item.row.relPath ?? path.basename(itemPath) })
     }
     if (!fs.existsSync(itemPath)) return sendText(reply, 404, 'File not found')
-    // Stored, not compressed, as upstream (audio doesn't compress).
-    const archive = archiver('zip', { zlib: { level: 0 } })
-    archive.on('warning', (err) => app.log.warn({ err }, 'Archiver warning'))
-    archive.on('error', (err) => {
-      app.log.error({ err }, 'Archiver error')
-      reply.raw.destroy(err)
-    })
-    archive.directory(itemPath, false)
-    void archive.finalize()
-    return reply
-      .header('content-disposition', attachmentHeader(`${item.media.row.title}.zip`))
-      .type('application/zip')
-      .send(archive)
+    return sendDirectoryZip(reply, itemPath, `${item.media.row.title}.zip`, app.log)
   })
 
   /** The media update shared by PATCH /items/:id/media and batch update. Returns whether anything changed. */
@@ -266,26 +254,7 @@ export async function itemRoutes(app: FastifyInstance, ctx: Ctx) {
     if (item.row.isMissing || media.kind !== 'book') return sendStatus(reply, 400)
     const included = media.audioFiles.filter((af) => !af.exclude)
     if (!included.length) return sendStatus(reply, 400)
-    const b = media.row
-    const author = bookAuthorName(media)
-    const meta: Record<string, unknown> = {
-      title: b.title,
-      artist: author,
-      album_artist: author,
-      album: (b.title || '') + (b.subtitle ? `: ${b.subtitle}` : ''),
-      TIT3: b.subtitle,
-      genre: media.genres?.join('; '),
-      date: b.publishedYear,
-      comment: b.description,
-      description: b.description,
-      composer: (media.narrators || []).join(', '),
-      copyright: b.publisher,
-      publisher: b.publisher,
-      TRACKTOTAL: `${included.length}`,
-      grouping: media.series.map((s) => s.series.name + (s.sequence ? ` #${s.sequence}` : '')).join('; ')
-    }
-    for (const k of Object.keys(meta)) if (!meta[k]) delete meta[k]
-    return meta
+    return ffMetadataObject(media, included.length)
   })
 
   app.post('/items/:id/chapters', async (req, reply) => {

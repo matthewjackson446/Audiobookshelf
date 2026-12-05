@@ -2,13 +2,11 @@
 
 An Audiobookshelf-compatible server written in TypeScript: same API as the official server (v2.38.0), so Shelf and
 the official apps work against it, with a better scanner, metadata, admin and operations on top.
-Early days: signing in and browsing (libraries, items, home shelves, filters, series, authors, search, collections,
-playlists, covers) and playback (direct play, HLS transcoding, progress, bookmarks, offline sessions,
-listening stats) work, and so do writes: collections, playlists, metadata edits, covers, uploads, and user,
-library and server admin, and the scanner: library scans, the folder watcher and scheduled scans, so it can
-start from an empty library as well as from the official server's database, and podcasts: feeds, episode
-downloads, auto-download schedules, OPML and iTunes search, and metadata providers: searching, matching
-(one item, a batch or a whole library) and custom providers. The rest of parity is next. See [PLAN.md](PLAN.md) for the plan and milestones, and
+Every route the official server serves is now served: signing in (passwords, API keys and OpenID Connect),
+browsing, playback (direct play, HLS transcoding, progress, bookmarks, offline sessions, listening stats), writes
+and admin, the scanner and folder watcher, podcasts, metadata providers and matching, RSS feeds, shares, backups,
+notifications, email to e-readers, M4B encoding and metadata embedding, and server logs. It can start from an
+empty library or from the official server's database. Next come the improvements and an admin UI in Shelf. See [PLAN.md](PLAN.md) for the plan and milestones, and
 [docs/api-parity.md](docs/api-parity.md) for which routes are done and where it deliberately differs.
 
 ```sh

@@ -4,7 +4,9 @@
 import { createRequire } from 'node:module'
 import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
-import { saveServerSettings, serverSettingsForBrowser } from '../../db/settings.js'
+import { saveServerSettings, serverSettingsForBrowser, type ServerSettings } from '../../db/settings.js'
+import { sampleAbsPermissions } from '../../auth/oidc.js'
+import { sanitizeHtml } from '../../vendor/abs.js'
 import { sendStatus, sendText } from '../../http.js'
 import { isAdminOrUp } from '../../models/user.js'
 import { getTitleParts } from '../../util/text.js'
@@ -48,8 +50,115 @@ export function validateCron(expression: string): boolean {
   }
 }
 
+/** ServerSettings.authenticationSettings. */
+function authenticationSettings(s: ServerSettings) {
+  return {
+    authLoginCustomMessage: s.authLoginCustomMessage,
+    authActiveAuthMethods: s.authActiveAuthMethods,
+    authOpenIDIssuerURL: s.authOpenIDIssuerURL,
+    authOpenIDAuthorizationURL: s.authOpenIDAuthorizationURL,
+    authOpenIDTokenURL: s.authOpenIDTokenURL,
+    authOpenIDUserInfoURL: s.authOpenIDUserInfoURL,
+    authOpenIDJwksURL: s.authOpenIDJwksURL,
+    authOpenIDLogoutURL: s.authOpenIDLogoutURL,
+    authOpenIDClientID: s.authOpenIDClientID,
+    authOpenIDClientSecret: s.authOpenIDClientSecret,
+    authOpenIDTokenSigningAlgorithm: s.authOpenIDTokenSigningAlgorithm,
+    authOpenIDButtonText: s.authOpenIDButtonText,
+    authOpenIDAutoLaunch: s.authOpenIDAutoLaunch,
+    authOpenIDAutoRegister: s.authOpenIDAutoRegister,
+    authOpenIDMatchExistingBy: s.authOpenIDMatchExistingBy,
+    authOpenIDMobileRedirectURIs: s.authOpenIDMobileRedirectURIs,
+    authOpenIDGroupClaim: s.authOpenIDGroupClaim,
+    authOpenIDAdvancedPermsClaim: s.authOpenIDAdvancedPermsClaim,
+    authOpenIDSubfolderForRedirectURLs: s.authOpenIDSubfolderForRedirectURLs,
+    authOpenIDSamplePermissions: sampleAbsPermissions()
+  }
+}
+
+const SUPPORTED_AUTH_METHODS = ['local', 'openid']
+const MOBILE_REDIRECT_URI = /^\w+:\/\/[\w\.-]+(\/[\w\.\/-]*)*$/i
+
 export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db } = ctx
+
+  app.get('/auth-settings', async (req, reply) => {
+    if (!isAdminOrUp(req.user)) {
+      req.log.error(`[MiscController] Non-admin user "${req.user.username}" attempted to get auth settings`)
+      return sendStatus(reply, 403)
+    }
+    return authenticationSettings(ctx.settings())
+  })
+
+  app.patch('/auth-settings', async (req, reply) => {
+    if (!isAdminOrUp(req.user)) {
+      req.log.error(`[MiscController] Non-admin user "${req.user.username}" attempted to update auth settings`)
+      return sendStatus(reply, 403)
+    }
+    // Express leaves a body it does not parse as JSON as {}.
+    const update = (String(req.headers['content-type'] ?? '').includes('json') ? req.body : {}) as Record<string, unknown> | null
+    if (update === null || typeof update !== 'object') return sendText(reply, 400, 'Invalid auth settings update object')
+    const settings = ctx.settings()
+    const stored = settings as unknown as Record<string, unknown>
+    const current = authenticationSettings(settings) as Record<string, unknown>
+    let hasUpdates = false
+    for (const key of Object.keys(current)) {
+      if (update[key] === undefined) continue
+      if (key === 'authActiveAuthMethods') {
+        const methods = Array.isArray(update[key]) ? (update[key] as unknown[]).filter((m) => SUPPORTED_AUTH_METHODS.includes(m as string)) : null
+        if (methods?.length) {
+          methods.sort()
+          const now = [...settings.authActiveAuthMethods].sort()
+          if (methods.join() !== now.join()) {
+            settings.authActiveAuthMethods = methods as string[]
+            hasUpdates = true
+          }
+        } else req.log.warn('[MiscController] Invalid value for authActiveAuthMethods')
+      } else if (key === 'authOpenIDMobileRedirectURIs') {
+        const uris = update[key] as unknown[]
+        const valid = (uri: unknown) => typeof uri === 'string' && MOBILE_REDIRECT_URI.test(uri)
+        if (!Array.isArray(uris) || (uris.includes('*') && uris.length > 1) || uris.some((uri) => uri !== '*' && !valid(uri))) {
+          req.log.warn('[MiscController] Invalid value for authOpenIDMobileRedirectURIs')
+          continue
+        }
+        const now = settings.authOpenIDMobileRedirectURIs
+        if (now.some((u) => !uris.includes(u)) || uris.some((u) => !now.includes(u as string))) {
+          settings.authOpenIDMobileRedirectURIs = uris as string[]
+          hasUpdates = true
+        }
+      } else {
+        const type = typeof update[key]
+        if (key === 'authOpenIDAutoLaunch' || key === 'authOpenIDAutoRegister') {
+          if (type !== 'boolean') {
+            req.log.warn(`[MiscController] Invalid value for ${key}. Expected boolean`)
+            continue
+          }
+        } else if (update[key] !== null && type !== 'string') {
+          req.log.warn(`[MiscController] Invalid value for ${key}. Expected string or null`)
+          continue
+        }
+        let value = update[key]
+        if (value === '' && key !== 'authOpenIDSubfolderForRedirectURLs') value = null
+        if (key === 'authLoginCustomMessage' && value) value = sanitizeHtml(value) || null
+        let now = current[key]
+        if (now === '' && key !== 'authOpenIDSubfolderForRedirectURLs') now = null
+        if (value !== now) {
+          // Upstream sets authOpenIDSamplePermissions too, but never saves it.
+          if (key !== 'authOpenIDSamplePermissions') stored[key] = value
+          hasUpdates = true
+        }
+      }
+    }
+    if (hasUpdates) {
+      saveServerSettings(db, settings)
+      const after = ctx.settings().authActiveAuthMethods
+      for (const m of SUPPORTED_AUTH_METHODS) {
+        if (current.authActiveAuthMethods && (current.authActiveAuthMethods as string[]).includes(m) !== after.includes(m))
+          req.log.info(`[MiscController] ${after.includes(m) ? 'Enabling' : 'Disabling'} active auth method "${m}"`)
+      }
+    }
+    return { updated: hasUpdates, serverSettings: serverSettingsForBrowser(ctx.settings()) }
+  })
 
   app.patch('/settings', async (req, reply) => {
     if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
@@ -70,7 +179,8 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
       }
     }
     if (changed) saveServerSettings(db, settings as unknown as ReturnType<Ctx['settings']>)
-    // Backup schedules take effect with backups (milestone 8).
+    if (filtered.backupSchedule !== undefined) ctx.backups.updateCronSchedule()
+    if (filtered.logLevel !== undefined) ctx.logs.setLogLevel(ctx.settings().logLevel)
     return { serverSettings: serverSettingsForBrowser(ctx.settings()) }
   })
 
@@ -93,7 +203,11 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
         ['series', 'nameIgnorePrefix', 'name']
       ] as const) {
         const update = db.prepare(`UPDATE ${table} SET ${col} = ? WHERE id = ?`)
-        for (const row of db.prepare(`SELECT id, ${src} AS source, ${col} AS current FROM ${table}`).all() as { id: string; source: string | null; current: string | null }[]) {
+        for (const row of db.prepare(`SELECT id, ${src} AS source, ${col} AS current FROM ${table}`).all() as {
+          id: string
+          source: string | null
+          current: string | null
+        }[]) {
           const value = getTitleParts(row.source, settings.sortingPrefixes)[0]
           if (value !== row.current) {
             update.run(value, row.id)
@@ -166,7 +280,8 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
     let totalBooksAddedDuration = 0
     const booksAddedWithCovers: string[] = []
     for (const b of booksAdded) {
-      if (b.coverPath && !booksAddedWithCovers.includes(b.itemId) && booksAddedWithCovers.length < 25 && fs.existsSync(b.coverPath)) booksAddedWithCovers.push(b.itemId)
+      if (b.coverPath && !booksAddedWithCovers.includes(b.itemId) && booksAddedWithCovers.length < 25 && fs.existsSync(b.coverPath))
+        booksAddedWithCovers.push(b.itemId)
       if (b.duration && !isNaN(b.duration)) totalBooksAddedDuration += b.duration
       if (b.size && !isNaN(b.size)) totalBooksAddedSize += b.size
     }
@@ -185,7 +300,8 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
       const md = parseJson<{ authors?: { name: string }[]; narrators?: string[]; genres?: string[] }>(s.mediaMetadata, {}) ?? {}
       for (const au of md.authors || []) authors[au.name] = (authors[au.name] ?? 0) + t
       for (const n of md.narrators || []) narrators[n] = (narrators[n] ?? 0) + t
-      for (const g of (md.genres || []).filter((g) => g && !g.toLowerCase().includes('audiobook') && !g.toLowerCase().includes('audio book'))) genres[g] = (genres[g] ?? 0) + t
+      for (const g of (md.genres || []).filter((g) => g && !g.toLowerCase().includes('audiobook') && !g.toLowerCase().includes('audio book')))
+        genres[g] = (genres[g] ?? 0) + t
     }
     const top = <K extends string>(map: Record<string, number>, key: K) =>
       Object.keys(map)
@@ -193,7 +309,9 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
         .sort((a, b) => b.time - a.time)
         .slice(0, 3)
     const totals = db
-      .prepare("SELECT SUM(li.size) AS totalSize, SUM(b.duration) AS totalDuration, COUNT(*) AS totalItems FROM libraryItems li, books b WHERE b.id = li.mediaId AND li.mediaType = 'book' AND li.createdAt < ?")
+      .prepare(
+        "SELECT SUM(li.size) AS totalSize, SUM(b.duration) AS totalDuration, COUNT(*) AS totalItems FROM libraryItems li, books b WHERE b.id = li.mediaId AND li.mediaType = 'book' AND li.createdAt < ?"
+      )
       .get(to) as { totalSize: number | null; totalDuration: number | null; totalItems: number }
     return {
       numListeningSessions: sessions.length,
@@ -212,10 +330,22 @@ export async function miscRoutes(app: FastifyInstance, ctx: Ctx) {
     }
   })
 
-  // Embed-metadata queue data arrives with milestone 7's tools.
+  app.get('/logger-data', async (req, reply) => {
+    if (!isAdminOrUp(req.user)) {
+      app.log.error(`[MiscController] Non-admin user "${req.user.username}" attempted to get logger data`)
+      return sendStatus(reply, 403)
+    }
+    return { currentDailyLogs: ctx.logs.getMostRecentCurrentDailyLogs() }
+  })
+
   app.get('/tasks', async (req) => {
     const data: Record<string, unknown> = { tasks: ctx.tasks.tasks.map((t) => t.toJSON()) }
-    if (String((req.query as { include?: string }).include || '').split(',').includes('queue')) data.queuedTaskData = { embedMetadata: [] }
+    if (
+      String((req.query as { include?: string }).include || '')
+        .split(',')
+        .includes('queue')
+    )
+      data.queuedTaskData = { embedMetadata: ctx.audioMetadata.getQueuedTaskData() }
     return data
   })
 }

@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app.js'
 import { loadConfig } from '../src/config.js'
@@ -12,7 +15,10 @@ export interface TestServer {
 }
 
 export async function startTestServer(env: Record<string, string> = {}, db: Db = openDatabase(':memory:')): Promise<TestServer> {
-  const { app, ctx } = await buildApp(loadConfig([], { CONFIG_PATH: '/cfg', METADATA_PATH: '/meta', ...env }), db, { logger: false })
+  // A folder of its own for whatever the server writes (logs, backups, streams), unless the test gives paths.
+  const scratch = env.METADATA_PATH && env.CONFIG_PATH ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'))
+  const dirs = scratch ? { CONFIG_PATH: path.join(scratch, 'config'), METADATA_PATH: path.join(scratch, 'metadata') } : {}
+  const { app, ctx } = await buildApp(loadConfig([], { ...dirs, ...env }), db, { logger: false })
   return {
     app,
     ctx,
@@ -20,6 +26,7 @@ export async function startTestServer(env: Record<string, string> = {}, db: Db =
     async close() {
       await app.close()
       db.close()
+      if (scratch) fs.rmSync(scratch, { recursive: true, force: true })
     }
   }
 }

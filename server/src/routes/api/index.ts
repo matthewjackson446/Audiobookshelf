@@ -8,6 +8,11 @@ import { itemRoutes } from './items.js'
 import { libraryAdminRoutes } from './libraryAdmin.js'
 import { metadataAdminRoutes } from './metadataAdmin.js'
 import { metadataRoutes } from './metadata.js'
+import { backupRoutes } from './backups.js'
+import { notificationRoutes } from './notifications.js'
+import { toolRoutes } from './tools.js'
+import { feedRoutes } from './feeds.js'
+import { shareRoutes } from './shares.js'
 import { uploadRoutes } from './uploads.js'
 import { miscRoutes } from './misc.js'
 import { userRoutes } from './users.js'
@@ -33,6 +38,9 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
   })
 
   await app.register(meRoutes, ctx)
+  await app.register(backupRoutes, ctx)
+  await app.register(notificationRoutes, ctx)
+  await app.register(toolRoutes, ctx)
   await app.register(apiKeyRoutes, ctx)
   await app.register(libraryRoutes, ctx)
   await app.register(entityRoutes, ctx)
@@ -47,4 +55,6 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
   await app.register(sessionRoutes, ctx)
   await app.register(podcastRoutes, ctx)
   await app.register(metadataRoutes, ctx)
+  await app.register(feedRoutes, ctx)
+  await app.register(shareRoutes, ctx)
 }

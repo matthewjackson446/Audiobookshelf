@@ -19,8 +19,8 @@ describe('status, ping and healthcheck', () => {
       language: 'en-us',
       authMethods: ['local'],
       authFormData: { authLoginCustomMessage: '' },
-      ConfigPath: expect.stringContaining('cfg'),
-      MetadataPath: expect.stringContaining('meta')
+      ConfigPath: expect.stringContaining('config'),
+      MetadataPath: expect.stringContaining('metadata')
     })
   })
 
