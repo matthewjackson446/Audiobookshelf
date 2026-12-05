@@ -28,7 +28,7 @@ import {
   type AudioFileObj,
   type EbookScanData
 } from './abs.js'
-import { saveEbookCoverArt, saveEmbeddedCoverArt, saveScannedMetadataFile } from './mediaFiles.js'
+import { saveEbookCoverArt, saveEmbeddedCoverArt, saveScannedMetadataFile, searchForCover } from './mediaFiles.js'
 import { ItemRecord, type LibraryItemScanData } from './scanData.js'
 import type { ScanLogger } from './scanLog.js'
 
@@ -417,6 +417,19 @@ export class BookScanner {
       }
     }
 
+    // Still no cover: search the cover provider, if the server settings say to.
+    if (!media.coverPath && this.ctx.settings().scannerFindCovers) {
+      const authorName = authors
+        .map((au) => au.name)
+        .filter((au) => au)
+        .join(', ')
+      const coverPath = await searchForCover(this.ctx, existing.id, itemDir, media.title ?? '', authorName, log)
+      if (coverPath) {
+        media.coverPath = coverPath
+        hasMediaChanges = true
+      }
+    }
+
     let libraryItemUpdated = false
     if (hasMediaChanges) {
       media.save(db)
@@ -523,6 +536,10 @@ export class BookScanner {
           bookMetadata.coverPath = extracted
         }
       }
+    }
+
+    if (!bookMetadata.coverPath && this.ctx.settings().scannerFindCovers) {
+      bookMetadata.coverPath = await searchForCover(this.ctx, itemId, itemDir, bookMetadata.title ?? '', bookMetadata.authors.join(', '), log)
     }
 
     const bookId = randomUUID()

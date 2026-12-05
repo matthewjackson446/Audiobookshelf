@@ -4,7 +4,8 @@ import { fetchBytes } from '../net/download.js'
 
 /**
  * The official server's podcast helpers, copied into vendor/abs/podcast: RSS parsing (podcastUtils), episode
- * matching (Fuse.js), OPML in and out, and the iTunes search. Their HTTP goes through our SSRF-guarded fetch.
+ * matching (Fuse.js) and OPML in and out. Their HTTP goes through our SSRF-guarded fetch. The iTunes search is with
+ * the other metadata providers (metadata/abs.ts).
  */
 const require = createRequire(import.meta.url)
 const load = (name: string) => require(`../vendor/abs/podcast/${name}.cjs`)
@@ -51,7 +52,6 @@ export interface RssPodcast {
 
 const runtime = load('runtime') as {
   fetchBytes: typeof fetchBytes | null
-  fetchJson: ((url: string, timeoutMs: number) => Promise<any>) | null
   podcastDownloadTimeout: number
 }
 export const podcastUtils = load('podcastUtils') as {
@@ -64,8 +64,6 @@ export const opmlParser = load('parseOPML') as { parse(text: string): { title: s
 export const opmlGenerator = load('opmlGenerator') as {
   generate(podcasts: { title: string | null; feedURL: string | null; description: string | null; itunesPageUrl?: string | null; language: string | null }[], indent?: boolean): string
 }
-const ITunes = load('iTunes') as new () => { searchPodcasts(term: string, options?: Record<string, unknown>): Promise<any[]> }
-export const iTunes = new ITunes()
 export const misc = load('misc') as { levenshteinDistance(a: string, b: string, caseSensitive?: boolean): number }
 export const prober = require('../vendor/abs/scan/prober.cjs') as { probe(path: string): Promise<any> }
 export const sanitizeFilename = (require('../vendor/abs/scan/fileUtils.cjs') as { sanitizeFilename(name: string): string | false }).sanitizeFilename
@@ -78,5 +76,4 @@ export const maxFailedEpisodeChecks = () => toNumber(process.env.MAX_FAILED_EPIS
 export function configurePodcastRuntime(_ctx: Ctx) {
   runtime.podcastDownloadTimeout = podcastDownloadTimeout()
   runtime.fetchBytes = fetchBytes
-  runtime.fetchJson = async (url, timeoutMs) => JSON.parse((await fetchBytes(url, { timeoutMs })).data.toString('utf8'))
 }

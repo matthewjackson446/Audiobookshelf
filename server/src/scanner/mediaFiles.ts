@@ -6,8 +6,10 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Ctx } from '../context.js'
+import { downloadCoverFromUrl } from '../covers.js'
+import { bookFinder } from '../metadata/abs.js'
 import { fileTimestampsWithIno, metadataFileJson, purgeImageCache } from '../models/itemWrites.js'
-import { loadItem } from '../models/media.js'
+import { loadItem, type LibraryItemRow } from '../models/media.js'
 import { LibraryFile, LogLevel, fileUtils, parseEbookMetadata, type EbookScanData } from './abs.js'
 import type { ItemRecord } from './scanData.js'
 import type { ScanLogger } from './scanLog.js'
@@ -122,4 +124,21 @@ export async function saveScannedMetadataFile(ctx: Ctx, record: ItemRecord, log:
   }
   log.addLog(LogLevel.DEBUG, `Success saving abmetadata to "${filePath}"`)
   return metadataFile
+}
+
+/**
+ * BookScanner.searchForCover: with scannerFindCovers on, a book with no cover gets the first of the cover
+ * provider's results that downloads (two tries). Returns the cover path, or null.
+ */
+export async function searchForCover(ctx: Ctx, itemId: string, itemPath: string | null, title: string, author: string, log: ScanLogger): Promise<string | null> {
+  const results = await bookFinder.findCovers(ctx.settings().scannerCoverProvider, title, author, { titleDistance: 2, authorDistance: 2 })
+  if (!results.length) return null
+  log.addLog(LogLevel.DEBUG, `Found best cover for "${title}"`)
+  const row = { id: itemId, isFile: itemPath ? 0 : 1, path: itemPath } as LibraryItemRow
+  for (let i = 0; i < results.length && i < 2; i++) {
+    const result = await downloadCoverFromUrl(ctx, results[i]!, row)
+    if ('error' in result) log.addLog(LogLevel.ERROR, `Failed to download cover from url "${results[i]}" | Attempt ${i + 1}`, result.error)
+    else if (result.cover) return result.cover
+  }
+  return null
 }

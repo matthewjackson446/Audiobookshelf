@@ -2,6 +2,8 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { TokenManager } from './auth/tokens.js'
 import type { Config } from './config.js'
 import type { Db } from './db/index.js'
+import type { CoverSearchManager } from './metadata/coverSearch.js'
+import type { QuickMatcher } from './metadata/quickMatch.js'
 import { getServerSettings, type ServerSettings } from './db/settings.js'
 import type { User } from './models/user.js'
 import type { PlaybackManager } from './playback/manager.js'
@@ -24,6 +26,8 @@ export interface Ctx {
   watcher: FolderWatcher
   libraryCrons: LibraryScanCrons
   podcasts: PodcastManager
+  matcher: QuickMatcher
+  coverSearch: CoverSearchManager
   settings(): ServerSettings
 }
 

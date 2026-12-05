@@ -1,5 +1,5 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/providers/iTunes.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios replaced by the server's fetchJson (set by the server).
-const runtime = require('./runtime.cjs')
+// Shelf Server: copied from Audiobookshelf v2.38.0 server/providers/iTunes.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios is ./axios.cjs, the server's stand-in (same proxy and response handling).
+const axios = require('./axios.cjs')
 const Logger = require('../scan/logger.cjs')
 const htmlSanitizer = require('../htmlSanitizer.cjs')
 
@@ -104,13 +104,13 @@ class iTunes {
       limit: options.limit,
       country: options.country
     }
-    // Shelf: axios.get(url, { params, timeout }) in upstream; undefined params are left out, as axios does.
-    const params = new URLSearchParams()
-    for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null) params.append(k, v)
-    return runtime
-      .fetchJson(`https://itunes.apple.com/search?${params}`, timeout)
-      .then((data) => {
-        return data.results || []
+    return axios
+      .get('https://itunes.apple.com/search', {
+        params: query,
+        timeout
+      })
+      .then((response) => {
+        return response.data.results || []
       })
       .catch((error) => {
         Logger.error(`[iTunes] search request error`, error.message)

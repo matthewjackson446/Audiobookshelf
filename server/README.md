@@ -7,7 +7,8 @@ playlists, covers) and playback (direct play, HLS transcoding, progress, bookmar
 listening stats) work, and so do writes: collections, playlists, metadata edits, covers, uploads, and user,
 library and server admin, and the scanner: library scans, the folder watcher and scheduled scans, so it can
 start from an empty library as well as from the official server's database, and podcasts: feeds, episode
-downloads, auto-download schedules, OPML and iTunes search. Metadata providers and matching are next. See [PLAN.md](PLAN.md) for the plan and milestones, and
+downloads, auto-download schedules, OPML and iTunes search, and metadata providers: searching, matching
+(one item, a batch or a whole library) and custom providers. The rest of parity is next. See [PLAN.md](PLAN.md) for the plan and milestones, and
 [docs/api-parity.md](docs/api-parity.md) for which routes are done and where it deliberately differs.
 
 ```sh

@@ -7,6 +7,7 @@ import { entityRoutes } from './entities.js'
 import { itemRoutes } from './items.js'
 import { libraryAdminRoutes } from './libraryAdmin.js'
 import { metadataAdminRoutes } from './metadataAdmin.js'
+import { metadataRoutes } from './metadata.js'
 import { uploadRoutes } from './uploads.js'
 import { miscRoutes } from './misc.js'
 import { userRoutes } from './users.js'
@@ -45,4 +46,5 @@ export async function apiRoutes(app: FastifyInstance, ctx: Ctx) {
   await app.register(playRoutes, ctx)
   await app.register(sessionRoutes, ctx)
   await app.register(podcastRoutes, ctx)
+  await app.register(metadataRoutes, ctx)
 }

@@ -23,6 +23,11 @@ export class SocketHub {
   publicUser: (u: User) => unknown = (u) => userToJSONForPublic(u)
   /** An admin's cancel_scan. Set once the scanner exists. */
   cancelScan: (libraryId: string) => void = () => {}
+  /** search_covers and cancel_cover_search. Set once the metadata finders exist. */
+  coverSearch: {
+    start(socket: Socket, user: User | undefined, payload: unknown): void
+    cancel(socket: Socket, user: User | undefined, requestId: unknown): void
+  } = { start() {}, cancel() {} }
 
   constructor(
     private readonly db: Db,
@@ -54,6 +59,8 @@ export class SocketHub {
       this.log.debug(`[SocketAuthority] Cancel scan ${libraryId}`)
       this.cancelScan(String(libraryId))
     })
+    socket.on('search_covers', (payload: unknown) => this.coverSearch.start(socket, client.user, payload))
+    socket.on('cancel_cover_search', (requestId: unknown) => this.coverSearch.cancel(socket, client.user, requestId))
     socket.on('message_all_users', (payload: { message?: string } | undefined) => {
       if (client.user && isAdminOrUp(client.user)) this.emitter('admin_message', payload?.message || '')
     })

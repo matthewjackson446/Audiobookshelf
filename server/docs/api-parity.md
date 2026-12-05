@@ -46,17 +46,23 @@ allowed for in the contract tests, and listed here.
   parsers, folder grouping, the watcher library, copied as `src/vendor/abs/scan`), and a port of its scanners on
   raw SQL. Where it differs:
   - **CBR comics are not read** (upstream uses node-unrar-js, a WebAssembly unrar); CBZ, CB7 and EPUB are.
-  - **No online cover search during scans** (`scannerFindCovers`) until metadata providers arrive (milestone 7).
   - **OPF files are parsed leniently.** Upstream's xml2js (sax, strict) gives up on malformed XML; ours reads what
     it can, with the same output for well-formed files.
   - **A new library's scan cron starts straight away**, and a deleted library's stops. Upstream starts it only
     on the next restart, and leaves a deleted library's running (it then finds no library).
   - **Filter data during a scan.** Upstream adds each new genre, narrator and so on to its cached `/filterdata`
     as it scans (unsorted, with counts left at 0); ours is always rebuilt (see above).
-  - **`cancel_scan`** is the one socket event in that we handle so far.
+  - **`cancel_scan`**, `search_covers` and `cancel_cover_search` are the socket events in that we handle so far.
+- **Metadata providers** are upstream's own (Audible, Audnexus, Google Books, Open Library, iTunes, FantLab,
+  AudiobookCovers, custom providers, BookFinder, PodcastFinder), copied as `src/vendor/abs/metadata`. Their HTTP
+  goes through a stand-in for axios 0.27 (`src/metadata/http.ts`), as upstream's does: no SSRF filter, and
+  `https_proxy`/`no_proxy` honoured the same way. Where it differs:
+  - **Custom metadata providers** came in with milestone 7, not 8, since matching needs them.
+  - **The match review queue** (an improvement) is still to come; matching writes straight away, as upstream.
 - **Embed-metadata queue** (milestone 7): `GET /api/tasks?include=queue` gives `embedMetadata: []` until then.
 - **Podcasts** use upstream's own feed parser, episode matching (Fuse.js), OPML reader and writer and iTunes
-  client, copied as `src/vendor/abs/podcast`, with their HTTP going through our SSRF-guarded fetch. Where it differs:
+  client, copied as `src/vendor/abs/podcast` (iTunes now under `metadata`), with feed HTTP going through our
+  SSRF-guarded fetch. Where it differs:
   - **Episode downloads run ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments and tags.
   - **Auto-download schedules recover from an emptied cron.** Upstream leaves a schedule marked as running once
     every podcast on it has been removed, so a podcast later put back on that schedule is never checked again.
@@ -88,7 +94,8 @@ allowed for in the contract tests, and listed here.
 - [ ] `PATCH /public/share/:slug/progress`
 - [x] `GET /public/session/:id/track/:index` (contract)
 - [x] socket.io in: `auth`, `ping`, `message_all_users` (plus `init`, `auth_failed`, `pong`, `user_online`, `user_offline` out)
-- [ ] socket.io in: `cancel_scan`, `search_covers`, `cancel_cover_search`, `set_log_listener`, `remove_log_listener`; every other server event out
+- [x] socket.io in: `search_covers`, `cancel_cover_search` (contract)
+- [ ] socket.io in: `cancel_scan`, `set_log_listener`, `remove_log_listener`; every other server event out
 
 ## /api/api-keys
 - [x] `GET /api/api-keys`
@@ -107,7 +114,7 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/authors/:id` (contract)
 - [x] `PATCH /api/authors/:id` (contract)
 - [x] `DELETE /api/authors/:id` (contract)
-- [ ] `POST /api/authors/:id/match`
+- [x] `POST /api/authors/:id/match` (contract)
 - [x] `GET /api/authors/:id/image` (contract)
 - [x] `POST /api/authors/:id/image` (contract)
 - [x] `DELETE /api/authors/:id/image` (contract)
@@ -137,9 +144,9 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/collections/:id/batch/remove` (contract)
 
 ## /api/custom-metadata-providers
-- [ ] `GET /api/custom-metadata-providers`
-- [ ] `POST /api/custom-metadata-providers`
-- [ ] `DELETE /api/custom-metadata-providers/:id`
+- [x] `GET /api/custom-metadata-providers` (contract)
+- [x] `POST /api/custom-metadata-providers` (contract)
+- [x] `DELETE /api/custom-metadata-providers/:id` (contract)
 
 ## /api/emails
 - [ ] `GET /api/emails/settings`
@@ -168,7 +175,7 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/items/batch/delete` (contract)
 - [x] `POST /api/items/batch/update` (contract)
 - [x] `POST /api/items/batch/get` (contract)
-- [ ] `POST /api/items/batch/quickmatch`
+- [x] `POST /api/items/batch/quickmatch` (contract)
 - [x] `POST /api/items/batch/scan` (contract)
 - [x] `GET /api/items/:id` (contract)
 - [x] `DELETE /api/items/:id`
@@ -178,7 +185,7 @@ allowed for in the contract tests, and listed here.
 - [x] `POST /api/items/:id/cover` (contract)
 - [x] `PATCH /api/items/:id/cover` (contract)
 - [x] `DELETE /api/items/:id/cover` (contract)
-- [ ] `POST /api/items/:id/match`
+- [x] `POST /api/items/:id/match` (contract)
 - [x] `POST /api/items/:id/play` (contract)
 - [x] `POST /api/items/:id/play/:episodeId` (contract)
 - [x] `PATCH /api/items/:id/tracks` (contract)
@@ -213,7 +220,7 @@ allowed for in the contract tests, and listed here.
 - [x] `GET /api/libraries/:id/narrators` (contract)
 - [x] `PATCH /api/libraries/:id/narrators/:narratorId` (contract)
 - [x] `DELETE /api/libraries/:id/narrators/:narratorId` (contract)
-- [ ] `GET /api/libraries/:id/matchall`
+- [x] `GET /api/libraries/:id/matchall` (contract)
 - [x] `POST /api/libraries/:id/scan` (contract)
 - [x] `GET /api/libraries/:id/recent-episodes` (contract)
 - [x] `GET /api/libraries/:id/opml` (contract)
@@ -290,12 +297,12 @@ allowed for in the contract tests, and listed here.
 - [x] `DELETE /api/podcasts/:id/episode/:episodeId` (contract)
 
 ## /api/search
-- [ ] `GET /api/search/covers`
-- [ ] `GET /api/search/books`
+- [x] `GET /api/search/covers` (contract)
+- [x] `GET /api/search/books` (contract)
 - [x] `GET /api/search/podcast` (contract)
-- [ ] `GET /api/search/authors`
-- [ ] `GET /api/search/chapters`
-- [ ] `GET /api/search/providers`
+- [x] `GET /api/search/authors` (contract)
+- [x] `GET /api/search/chapters` (contract)
+- [x] `GET /api/search/providers` (contract)
 
 ## /api/series
 - [x] `GET /api/series/:id` (contract)

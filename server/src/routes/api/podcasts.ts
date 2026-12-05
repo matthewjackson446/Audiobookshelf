@@ -11,44 +11,20 @@ import { sendStatus, sendText } from '../../http.js'
 import { emitItem, removeMediaItemsFromPlaylists } from '../../models/itemWrites.js'
 import { canAccessItem, episodeToOldJSON, itemToOldJSON, itemToOldJSONExpanded, loadItem, type EpisodeRow, type LoadedItem, type LoadedPodcast } from '../../models/media.js'
 import { canDelete, canUpdate, isAdminOrUp } from '../../models/user.js'
-import { iTunes, opmlGenerator, opmlParser, podcastUtils, type RssEpisode } from '../../podcasts/abs.js'
+import { iTunes } from '../../metadata/abs.js'
+import { opmlGenerator, opmlParser, podcastUtils, type RssEpisode } from '../../podcasts/abs.js'
+import { quickMatchPodcastEpisodes } from '../../podcasts/matchEpisodes.js'
 import { mediaPermissionWhere } from '../../queries/permissions.js'
 import { fileUtils } from '../../scanner/abs.js'
 import { libraryMiddleware, qs } from './libraryContext.js'
 import { validateCron } from './misc.js'
+import { ValidationError, queryString, validateUrl } from './query.js'
 
 const require = createRequire(import.meta.url)
 const sanitizeHtml = (require('../../vendor/abs/htmlSanitizer.cjs') as { sanitize(html: string): string }).sanitize
 
 type Body = Record<string, any>
 type PodcastItem = LoadedItem & { media: LoadedPodcast & { episodes: EpisodeRow[] } }
-
-/** Upstream's validateUrl: the normalised URL, or null. */
-function validateUrl(raw: unknown): string | null {
-  if (!raw || typeof raw !== 'string') return null
-  try {
-    return new URL(raw).toString()
-  } catch {
-    return null
-  }
-}
-
-/** Upstream's getQueryParamAsString, whose ValidationError becomes a 400 `{error}`. */
-class ValidationError extends Error {
-  constructor(param: string, message: string) {
-    super(`Query parameter "${param}" ${message}`)
-  }
-}
-function queryString(req: FastifyRequest, name: string, fallback = '', required = false, maxLength = 1000): string {
-  const v = (req.query as Record<string, unknown>)[name]
-  if (v === undefined || v === null) {
-    if (required) throw new ValidationError(name, 'is required')
-    return fallback
-  }
-  if (Array.isArray(v)) throw new ValidationError(name, 'is an array')
-  if (typeof v === 'string' && v.length > maxLength) throw new ValidationError(name, 'is too long')
-  return String(v)
-}
 
 export async function podcastRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db } = ctx
@@ -190,54 +166,10 @@ export async function podcastRoutes(app: FastifyInstance, ctx: Ctx) {
     const item = podcastFor(req, reply)
     if (!item) return reply
     if (!isAdminOrUp(req.user)) return sendStatus(reply, 403)
-    const updated = await quickMatchPodcastEpisodes(item, qs(req, 'override') === '1')
+    const updated = await quickMatchPodcastEpisodes(ctx, item, qs(req, 'override') === '1')
     if (updated) emitItem(ctx, 'item_updated', item.row.id)
     return { numEpisodesUpdated: updated }
   })
-
-  /** Scanner.quickMatchPodcastEpisodes: episodes without an enclosure get the best title match from the feed. */
-  async function quickMatchPodcastEpisodes(item: PodcastItem, overrideDetails: boolean): Promise<number> {
-    const toMatch = item.media.episodes.filter((ep) => !ep.enclosureURL)
-    if (!toMatch.length) return 0
-    const feed = await podcastUtils.getPodcastFeed(item.media.row.feedURL ?? '')
-    if (!feed) {
-      app.log.error(`[Scanner] quickMatchPodcastEpisodes: Unable to quick match episodes feed not found for "${item.media.row.feedURL}"`)
-      return 0
-    }
-    let updated = 0
-    for (const ep of toMatch) {
-      const match = podcastUtils.findMatchingEpisodesInFeed(feed, ep.title ?? '', 0.1)?.[0]?.episode
-      if (match && updateEpisodeWithMatch(ep, match, overrideDetails)) updated++
-    }
-    return updated
-  }
-
-  function updateEpisodeWithMatch(ep: EpisodeRow, m: RssEpisode, overrideDetails: boolean): boolean {
-    const transformed: Record<string, unknown> = {
-      title: m.title || '',
-      subtitle: m.subtitle || '',
-      description: m.description || '',
-      enclosureURL: m.enclosure?.url || null,
-      enclosureSize: m.enclosure?.length || null,
-      enclosureType: m.enclosure?.type || null,
-      episode: m.episode || '',
-      episodeType: m.episodeType || 'full',
-      season: m.season || '',
-      pubDate: m.pubDate || '',
-      publishedAt: m.publishedAt
-    }
-    const current = (key: string) => (key === 'publishedAt' ? dbDateMs(ep.publishedAt) || null : (ep as unknown as Record<string, unknown>)[key])
-    const changes: Record<string, unknown> = {}
-    for (const key in transformed) {
-      const value = transformed[key]
-      if (!value) continue
-      const cur = current(key)
-      if (String(cur) !== String(value) && (!cur || overrideDetails)) changes[key] = key === 'publishedAt' ? toDbDate(value as number) : value
-    }
-    if (!Object.keys(changes).length) return false
-    saveEpisode(ep.id, changes)
-    return true
-  }
 
   function saveEpisode(id: string, changes: Record<string, unknown>) {
     const keys = Object.keys(changes)

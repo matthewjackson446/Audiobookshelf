@@ -28,3 +28,6 @@ ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_SCAN=1 npx vitest run test/contract/sc
 # Podcasts: feeds served in the container and here, episodes downloaded by both, on another fresh copy.
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_PODCASTS=1 npx vitest run test/contract/podcasts.contract.test.ts
+# Metadata providers and matching: canned providers in the container (its HTTPS_PROXY) and here, on another copy.
+copy_db
+ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_METADATA=1 npx vitest run test/contract/metadata.contract.test.ts

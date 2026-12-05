@@ -11,6 +11,9 @@ import { PlaybackManager } from './playback/manager.js'
 import { Scanner, configureScanRuntime } from './scanner/libraryScanner.js'
 import { TaskManager } from './scanner/tasks.js'
 import { PodcastManager } from './podcasts/manager.js'
+import { configureMetadataRuntime } from './metadata/abs.js'
+import { CoverSearchManager } from './metadata/coverSearch.js'
+import { QuickMatcher } from './metadata/quickMatch.js'
 import { configurePodcastRuntime } from './podcasts/abs.js'
 import { FolderWatcher, LibraryScanCrons } from './scanner/watcher.js'
 import { apiRoutes } from './routes/api/index.js'
@@ -82,6 +85,13 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   ctx.libraryCrons.init()
   ctx.podcasts = new PodcastManager(ctx)
   configurePodcastRuntime(ctx)
+  configureMetadataRuntime(ctx)
+  ctx.matcher = new QuickMatcher(ctx)
+  ctx.coverSearch = new CoverSearchManager(ctx)
+  sockets.coverSearch = {
+    start: (socket, user, payload) => ctx.coverSearch.handleSocketSearch(socket, user, payload),
+    cancel: (socket, user, requestId) => ctx.coverSearch.handleSocketCancel(socket, user, requestId)
+  }
   ctx.podcasts.crons.init()
   if (settings().scannerDisableWatcher) {
     app.log.info('[Server] Watcher is disabled')
@@ -110,6 +120,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     ctx.watcher.close()
     ctx.libraryCrons.close()
     ctx.podcasts.close()
+    ctx.coverSearch.cancelAll()
     await playback.shutdown()
     await sockets.close()
   })

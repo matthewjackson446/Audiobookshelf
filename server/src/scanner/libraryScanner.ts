@@ -105,6 +105,20 @@ export class Scanner {
     if (this.isLibraryScanning(libraryId)) this.cancelLibraryScan.add(libraryId)
   }
 
+  /** Another library-wide job (match all) counts as a scan: false when the library is already busy. */
+  beginLibraryJob(libraryId: string): boolean {
+    if (this.isLibraryScanning(libraryId)) return false
+    this.librariesScanning.push(libraryId)
+    return true
+  }
+  isLibraryJobCanceled(libraryId: string) {
+    return this.cancelLibraryScan.has(libraryId)
+  }
+  endLibraryJob(libraryId: string) {
+    this.cancelLibraryScan.delete(libraryId)
+    this.librariesScanning = this.librariesScanning.filter((id) => id !== libraryId)
+  }
+
   /** Scans a whole library: new, changed and missing items. A changed metadata precedence forces a full rescan. */
   async scan(library: ScanLibrary, forceRescan = false) {
     const { ctx } = this

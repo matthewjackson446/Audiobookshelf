@@ -97,8 +97,14 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    server's container, whitelisted past its SSRF filter) and compares feeds, created podcasts, downloaded and
    tagged episodes, new-episode checks, episode edits, matching, OPML import and export.)*
 7. **Metadata providers and matching** with the review queue.
+   *(done: 13 routes and the cover-search socket events: book, cover, author and chapter search, the provider
+   list, custom metadata providers, item, batch and library-wide quick match, author match, and cover search during
+   scans (`scannerFindCovers`). Upstream's providers are vendored, with a stand-in for axios that honours the same
+   proxy settings. A contract test points both servers at canned providers (through that proxy) and compares
+   searches, matches, authors and series after matching, match-all, cover search and author matching. The review
+   queue, where matches wait for approval instead of writing straight away, is still to come.)*
 8. **The rest of parity:** RSS feeds out, shares, backups, notifications, email to e-reader, OIDC, ab-merge,
-   metadata embedding, tools, logs, cache, custom metadata providers.
+   metadata embedding, tools, logs, cache.
 9. **Admin UI in Shelf** (can start alongside 4 and grow with each milestone).
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
 

@@ -1,5 +1,5 @@
 // Shelf Server: an Audiobookshelf-compatible server.
-// Ported from Audiobookshelf's AuthorController (update, delete, uploadImage, deleteImage), SeriesController.update
+// Ported from Audiobookshelf's AuthorController (update, delete, uploadImage, deleteImage, match), AuthorFinder.saveAuthorImage, SeriesController.update
 // and MiscController (renameTag, deleteTag, renameGenre, deleteGenre) (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: Fastify routes and raw SQL in place of Express and Sequelize.
 import { randomUUID } from 'node:crypto'
@@ -12,6 +12,7 @@ import { parseJson, toDbDate } from '../../db/values.js'
 import { sendStatus, sendText } from '../../http.js'
 import { emitItem, emitItems, purgeImageCache, saveMetadataFile } from '../../models/itemWrites.js'
 import { authorToOldJSON, authorToOldJSONExpanded, seriesToOldJSON, type AuthorRow, type SeriesRow } from '../../models/media.js'
+import { authorFinder, isValidASIN, type AuthorSearchResult } from '../../metadata/abs.js'
 import { downloadImageFile } from '../../net/download.js'
 import { queryBooks } from '../../queries/books.js'
 import { canAccessLibrary, canDelete, canUpdate, canUpload, isAdminOrUp } from '../../models/user.js'
@@ -140,6 +141,59 @@ export async function metadataAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     const fresh = reloadAuthor(author.id)
     ctx.sockets.emitter('author_updated', authorToOldJSONExpanded(fresh, numBooks(author.id)))
     return { author: authorToOldJSON(fresh) }
+  })
+
+  /** AuthorFinder.saveAuthorImage: downloads into /metadata/authors as <id>.png or .jpg (by the URL's extension). */
+  async function saveAuthorImage(authorId: string, url: string): Promise<{ path?: string; error?: string }> {
+    const dir = path.join(ctx.config.metadataPath, 'authors')
+    fs.mkdirSync(dir, { recursive: true })
+    const ext = url.toLowerCase().split('.').pop() === 'png' ? 'png' : 'jpg'
+    const out = toPosix(path.join(dir, `${authorId}.${ext}`))
+    try {
+      await downloadImageFile(url, out)
+      return { path: out }
+    } catch (err) {
+      const message = (err as Error).message || 'Unknown error'
+      app.log.error(`[AuthorFinder] Download image file failed for "${url}" ${message}`)
+      return { error: message }
+    }
+  }
+
+  app.post('/authors/:id/match', async (req, reply) => {
+    const author = authorFor(req, reply)
+    if (!author) return reply
+    const body = (req.body ?? {}) as Body
+    const region = body.region || 'us'
+    let authorData: AuthorSearchResult | null
+    if (body.asin && isValidASIN(body.asin.toUpperCase?.())) authorData = await authorFinder.findAuthorByASIN(body.asin, region)
+    else authorData = await authorFinder.findAuthorByName(body.q, region)
+    if (!authorData) return sendText(reply, 404, 'Author not found')
+
+    const set: Record<string, unknown> = {}
+    let hasUpdates = false
+    if (authorData.asin && author.asin !== authorData.asin) {
+      set.asin = authorData.asin
+      hasUpdates = true
+    }
+    // The image only changes when there was none or the ASIN changed.
+    if (authorData.image && (!author.imagePath || hasUpdates)) {
+      purgeImageCache(ctx, author.id, 'images')
+      const image = await saveAuthorImage(author.id, authorData.image)
+      if (image.path) {
+        set.imagePath = image.path
+        hasUpdates = true
+      }
+    }
+    if (authorData.description && author.description !== authorData.description) {
+      set.description = authorData.description
+      hasUpdates = true
+    }
+    if (hasUpdates) {
+      const keys = Object.keys(set)
+      db.prepare(`UPDATE authors SET ${keys.map((k) => `"${k}" = ?`).join(', ')}, updatedAt = ? WHERE id = ?`).run(...Object.values(set), toDbDate(), author.id)
+      ctx.sockets.emitter('author_updated', authorToOldJSONExpanded(reloadAuthor(author.id), numBooks(author.id)))
+    }
+    return { updated: hasUpdates, author: authorToOldJSON(reloadAuthor(author.id)) }
   })
 
   // ---------- Series ----------
