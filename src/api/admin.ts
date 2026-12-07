@@ -143,6 +143,42 @@ export interface LogLine {
   level: number
 }
 
+/** A listening session as the server stores it: one stretch of someone playing something. */
+export interface ListeningSession {
+  id: string
+  userId: string
+  user?: { id: string; username: string } | null
+  libraryItemId: string
+  episodeId?: string | null
+  mediaType: 'book' | 'podcast'
+  displayTitle: string
+  displayAuthor: string
+  duration: number
+  /** 0 direct play, 1 direct stream, 2 transcode, 3 played offline in an app */
+  playMethod: number
+  mediaPlayer?: string
+  deviceInfo?: { clientName?: string; clientVersion?: string; deviceName?: string; osName?: string; browserName?: string; manufacturer?: string; model?: string; ipAddress?: string } | null
+  timeListening: number
+  startTime: number
+  currentTime: number
+  startedAt: number
+  updatedAt: number
+}
+
+export type SessionSort = 'updatedAt' | 'timeListening' | 'displayTitle' | 'duration'
+
+/** An API key: a long-lived token for scripts and other services, acting as one account. */
+export interface ApiKey {
+  id: string
+  name: string
+  isActive: boolean
+  expiresAt: string | null
+  lastUsedAt: string | null
+  createdAt: string
+  userId: string
+  user: { id: string; username: string; type: string } | null
+}
+
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
 
@@ -190,6 +226,25 @@ export const admin = {
 
   /** The last 5000 lines of today's log. */
   todaysLog: () => get<{ currentDailyLogs: LogLine[] }>('/api/logger-data').then((r) => r.currentDailyLogs),
+
+  /** Stored sessions, newest first unless sorted otherwise; page counts from 0. */
+  sessions: (o: { page: number; itemsPerPage: number; userId?: string; sort?: SessionSort; desc?: boolean }) => {
+    const q = new URLSearchParams({ page: String(o.page), itemsPerPage: String(o.itemsPerPage), sort: o.sort ?? 'updatedAt', desc: o.desc === false ? '0' : '1' })
+    if (o.userId) q.set('user', o.userId)
+    return get<{ total: number; numPages: number; page: number; sessions: ListeningSession[] }>(`/api/sessions?${q}`)
+  },
+  /** Sessions playing now on any device. */
+  openSessions: () => get<{ sessions: ListeningSession[] }>('/api/sessions/open').then((r) => r.sessions),
+  /** Ends a session playing now, keeping what it has played. */
+  closeSession: (id: string) => post<unknown>(`/api/session/${id}/close`),
+  deleteSessions: (ids: string[]) => post<unknown>('/api/sessions/batch/delete', { sessions: ids }),
+
+  apiKeys: () => get<{ apiKeys: ApiKey[] }>('/api/api-keys').then((r) => r.apiKeys),
+  /** expiresIn is in seconds; none for a key that never expires. The key itself is only ever returned here. */
+  createApiKey: (k: { name: string; userId: string; expiresIn?: number; isActive: boolean }) =>
+    post<{ apiKey: ApiKey & { apiKey: string } }>('/api/api-keys', k).then((r) => r.apiKey),
+  updateApiKey: (id: string, k: { userId?: string; isActive?: boolean }) => patch<{ apiKey: ApiKey }>(`/api/api-keys/${id}`, k).then((r) => r.apiKey),
+  deleteApiKey: (id: string) => del<unknown>(`/api/api-keys/${id}`),
 
   tasks: () => get<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
 

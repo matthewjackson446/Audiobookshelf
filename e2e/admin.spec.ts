@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { abs, api, signIn } from './helpers'
+import { abs, api, itemByTitle, resetProgress, signIn } from './helpers'
 
 type User = { id: string; username: string; type: string; isActive: boolean; permissions: { download: boolean; accessAllLibraries: boolean }; librariesAccessible: string[] }
 type Library = { id: string; name: string; folders: { id: string; fullPath: string }[]; settings: { disableWatcher: boolean; markAsFinishedTimeRemaining: number | null } }
@@ -174,4 +174,60 @@ test('read the server log, live and filtered', async ({ page }) => {
   await expect(lines).not.toContainText('Backup successful')
 
   for (const b of await backups()) if (!before.has(b.id)) await api(`/api/backups/${b.id}`, { method: 'DELETE' })
+})
+
+test('see what is playing, close it, and delete history', async ({ page }) => {
+  type Session = { id: string; deviceInfo?: { clientName?: string } }
+  const book = await itemByTitle('A Standalone Tale')
+  const play = await api<{ id: string }>(`/api/items/${book.id}/play`, { method: 'POST', body: { deviceInfo: { clientName: 'E2E Script', deviceId: 'e2e-script' }, mediaPlayer: 'e2e' } })
+  await api(`/api/session/${play.id}/sync`, { method: 'POST', body: { currentTime: 30, timeListened: 30, duration: 0 } })
+
+  await page.goto('/admin/sessions')
+  const now = page.getByTestId('open-sessions').getByRole('listitem').filter({ hasText: 'E2E Script' })
+  await expect(now).toContainText('A Standalone Tale')
+  await now.getByRole('button', { name: 'Close' }).click()
+  await expect(now).toBeHidden()
+  expect((await api<{ sessions: Session[] }>('/api/sessions/open')).sessions.some((s) => s.id === play.id)).toBe(false)
+
+  const row = page.getByTestId('session-history').getByRole('listitem').filter({ hasText: 'E2E Script' })
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText('A Standalone Tale')
+  await row.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Delete 1' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  const stored = await api<{ sessions: Session[] }>('/api/sessions?itemsPerPage=100&sort=updatedAt&desc=1')
+  expect(stored.sessions.some((s) => s.id === play.id)).toBe(false)
+  await resetProgress(book.id)
+})
+
+test('make an API key, turn it off and delete it', async ({ page }) => {
+  const me = (key: string) => fetch(`${abs.url}/api/me`, { headers: { Authorization: `Bearer ${key}` } })
+  await page.goto('/admin/api-keys')
+  await page.getByRole('button', { name: 'New key' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New API key' })
+  await dialog.getByLabel('Name').fill('e2e key')
+  await dialog.getByLabel('Expires').selectOption('In 30 days')
+  await dialog.getByRole('button', { name: 'Make key' }).click()
+  const shown = page.getByRole('dialog', { name: 'Key made' })
+  const key = (await shown.getByTestId('new-api-key').textContent())!.trim()
+  expect(key.length).toBeGreaterThan(20)
+  await shown.getByRole('button', { name: 'Done' }).click()
+  await expect(shown).toBeHidden()
+
+  const res = await me(key)
+  expect(res.status).toBe(200)
+  expect((await res.json()).username).toBe(abs.username)
+
+  const row = page.getByTestId('api-key-list').getByRole('listitem').filter({ hasText: 'e2e key' })
+  await expect(row).toContainText(`Acts as ${abs.username}`)
+  await expect(row).toContainText('expires')
+  await row.getByRole('checkbox', { name: 'On' }).uncheck()
+  await expect(row).toContainText('Off')
+  await expect.poll(async () => (await me(key)).status).toBe(401)
+
+  await row.getByRole('button', { name: 'Delete the key e2e key' }).click()
+  await row.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  expect((await api<{ apiKeys: { name: string }[] }>('/api/api-keys')).apiKeys.some((k) => k.name === 'e2e key')).toBe(false)
 })
