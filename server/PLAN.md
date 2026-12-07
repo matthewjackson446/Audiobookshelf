@@ -113,6 +113,12 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    official server's container), tools (probing the encoded files), and auth settings and the OpenID routes with the
    official server; whole OpenID sign-ins, web and mobile, run against a fake provider in the unit tests.)*
 9. **Admin UI in Shelf** (can start alongside 4 and grow with each milestone).
+   *(started 2026-12-07: Administration in the Shelf client, for admin and root accounts, designed in `Shelf.pen`
+   (`Desktop · Admin · Users`, `· Edit User`, `· Libraries`, `Mobile · Admin · Users`). Done: users (create, edit,
+   permissions, library access, disable, delete, who is online), libraries (create with a server folder picker,
+   edit folders and settings, scan and full rescan with live results, reorder, delete) and server settings
+   (scanner, storage, sorting, log level). `e2e/admin.spec.ts` runs them against the official server. Still to
+   come: backups, notifications, email, API keys, logs, authentication (OpenID) and the review queues.)*
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial running since 2026-12-07: `deploy/unraid/server-trial.sh` runs the committed server next to the official
     container on port 13379, on an imported copy of its database and metadata, with the library mounted read-only

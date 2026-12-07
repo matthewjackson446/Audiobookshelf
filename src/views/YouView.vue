@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { abs } from '@/api/abs'
+import Icon from '@/components/Icon.vue'
 import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
 import { app, appDownloads, changeServer, checkForUpdate, installUpdate } from '@/lib/native'
@@ -79,6 +80,12 @@ async function logout() {
       </div>
       <button class="rounded-full border border-ink-700 px-4 py-2 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100" @click="logout">Log out</button>
     </header>
+
+    <RouterLink v-if="auth.isAdmin" to="/admin" class="flex items-center gap-3 rounded-xl bg-ink-900 px-4 py-3 text-sm hover:bg-ink-800 md:hidden">
+      <Icon name="settings" class="h-5 w-5 text-accent" />
+      <span class="flex-1">Administration<small class="block text-ink-500">Users, libraries and server settings</small></span>
+      <Icon name="chevronRight" class="h-4 w-4 text-ink-500" />
+    </RouterLink>
 
     <section class="space-y-5" aria-labelledby="stats-h">
       <h2 id="stats-h" class="text-xl font-semibold">Listening</h2>

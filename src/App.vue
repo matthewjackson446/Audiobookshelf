@@ -35,7 +35,7 @@ const tabs = computed(() => [
   { label: 'Library', icon: 'library' as const, to: libId.value ? { name: 'library', params: { libraryId: libId.value } } : { name: 'home' }, active: LIBRARY_ROUTES.includes(String(route.name)) },
   { label: 'Downloads', icon: 'download' as const, to: { name: 'downloads' }, active: route.name === 'downloads' },
   { label: 'Search', icon: 'search' as const, to: { name: 'search' }, active: route.name === 'search' },
-  { label: 'You', icon: 'user' as const, to: { name: 'you' }, active: route.name === 'you' }
+  { label: 'You', icon: 'user' as const, to: { name: 'you' }, active: route.name === 'you' || route.path.startsWith('/admin') }
 ])
 const isActive = (names: string[], libraryId: string) => names.includes(String(route.name)) && route.params.libraryId === libraryId
 const libraryLinks = (lib: { id: string; mediaType: 'book' | 'podcast' }) => {
@@ -96,7 +96,10 @@ async function logout() {
             <Icon :name="l.icon" class="nav-icon" />{{ l.label }}
           </RouterLink>
         </nav>
-        <div class="mt-auto flex items-center gap-2.5 rounded-lg border border-ink-800 p-2">
+        <nav v-if="auth.isAdmin" class="mt-auto flex flex-col gap-0.5 text-[13px]" aria-label="Server">
+          <RouterLink to="/admin" class="nav-link" active-class="nav-active"><Icon name="settings" class="nav-icon" />Administration</RouterLink>
+        </nav>
+        <div class="flex items-center gap-2.5 rounded-lg border border-ink-800 p-2" :class="{ 'mt-auto': !auth.isAdmin }">
           <RouterLink to="/you" class="flex min-w-0 flex-1 items-center gap-2.5" title="Stats and settings">
             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-700 text-xs font-semibold">{{ initial }}</span>
             <span class="min-w-0">

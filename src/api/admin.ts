@@ -1,0 +1,182 @@
+// Server administration: users, libraries, scans and server settings. Admin (or root) accounts only; the server
+// checks every call. The shapes are the official server's (v2.38), which Shelf Server serves too.
+import { get, post, request } from './client'
+
+export type UserType = 'root' | 'admin' | 'user' | 'guest'
+
+export interface Permissions {
+  download: boolean
+  update: boolean
+  delete: boolean
+  upload: boolean
+  createEreader: boolean
+  accessAllLibraries: boolean
+  accessAllTags: boolean
+  accessExplicitContent: boolean
+  selectedTagsNotAccessible: boolean
+  librariesAccessible: string[]
+  itemTagsSelected: string[]
+}
+
+export interface AdminUser {
+  id: string
+  username: string
+  email: string | null
+  type: UserType
+  isActive: boolean
+  isLocked: boolean
+  lastSeen: number | null
+  createdAt: number
+  hasOpenIDLink?: boolean
+  /** Read back without the two lists, which sit next to it (librariesAccessible, itemTagsSelected). */
+  permissions: Omit<Permissions, 'librariesAccessible' | 'itemTagsSelected'>
+  librariesAccessible: string[]
+  itemTagsSelected: string[]
+  latestSession?: { displayTitle?: string; updatedAt: number; deviceInfo?: { clientName?: string; deviceName?: string } } | null
+}
+
+export interface OnlineUser {
+  id: string
+  username: string
+  session?: { displayTitle?: string } | null
+}
+
+export interface LibraryFolder {
+  id: string
+  fullPath: string
+  libraryId?: string
+}
+
+export interface LibrarySettings {
+  coverAspectRatio: number
+  disableWatcher: boolean
+  autoScanCronExpression: string | null
+  skipMatchingMediaWithAsin?: boolean
+  skipMatchingMediaWithIsbn?: boolean
+  audiobooksOnly?: boolean
+  epubsAllowScriptedContent?: boolean
+  hideSingleBookSeries?: boolean
+  onlyShowLaterBooksInContinueSeries?: boolean
+  metadataPrecedence?: string[]
+  podcastSearchRegion?: string
+  markAsFinishedPercentComplete: number | null
+  markAsFinishedTimeRemaining: number | null
+}
+
+export interface AdminLibrary {
+  id: string
+  name: string
+  folders: LibraryFolder[]
+  displayOrder: number
+  icon: string
+  mediaType: 'book' | 'podcast'
+  provider: string
+  settings: LibrarySettings
+  lastScan?: number | null
+  createdAt: number
+  lastUpdate: number
+}
+
+export interface LibraryStats {
+  totalItems: number
+  totalSize: number
+  totalDuration: number
+  numAudioTracks?: number
+  totalAuthors?: number
+  totalGenres?: number
+}
+
+export interface Task {
+  id: string
+  action: string
+  data: { libraryId?: string; libraryName?: string; scanResults?: { added: number; updated: number; missing: number; text: string } }
+  title: string | null
+  description: string | null
+  error: string | null
+  isFailed: boolean
+  isFinished: boolean
+  startedAt: number | null
+  finishedAt: number | null
+}
+
+/** The server settings an admin can change with PATCH /api/settings (and the read-only ones shown alongside). */
+export interface ServerSettings {
+  version: string
+  scannerFindCovers: boolean
+  scannerCoverProvider: string
+  scannerParseSubtitle: boolean
+  scannerPreferMatchedMetadata: boolean
+  scannerDisableWatcher: boolean
+  storeCoverWithItem: boolean
+  storeMetadataWithItem: boolean
+  sortingIgnorePrefix: boolean
+  sortingPrefixes: string[]
+  backupSchedule: string | false
+  backupsToKeep: number
+  maxBackupSize: number
+  loggerDailyLogsToKeep: number
+  loggerScannerLogsToKeep: number
+  logLevel: number
+  allowIframe: boolean
+  chromecastEnabled: boolean
+  dateFormat: string
+  timeFormat: string
+  language: string
+}
+
+const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
+const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
+
+export const admin = {
+  users: () => get<{ users: AdminUser[] }>('/api/users?include=latestSession').then((r) => r.users),
+  usersOnline: () => get<{ usersOnline: OnlineUser[] }>('/api/users/online').then((r) => r.usersOnline),
+  createUser: (u: { username: string; password: string; email?: string | null; type: UserType; isActive: boolean; permissions: Permissions }) =>
+    post<{ user: AdminUser }>('/api/users', u).then((r) => r.user),
+  /** Only the fields given change. A password is only sent when it is being changed. */
+  updateUser: (id: string, u: Partial<Pick<AdminUser, 'username' | 'email' | 'type' | 'isActive' | 'permissions'>> & { password?: string }) =>
+    patch<{ user: AdminUser }>(`/api/users/${id}`, u).then((r) => r.user),
+  deleteUser: (id: string) => del<unknown>(`/api/users/${id}`),
+  unlinkOpenId: (id: string) => patch<unknown>(`/api/users/${id}/openid-unlink`, {}),
+
+  libraries: () => get<{ libraries: AdminLibrary[] }>('/api/libraries').then((r) => r.libraries.sort((a, b) => a.displayOrder - b.displayOrder)),
+  libraryStats: (id: string) => get<LibraryStats>(`/api/libraries/${id}/stats`),
+  createLibrary: (l: { name: string; mediaType: 'book' | 'podcast'; icon: string; provider: string; folders: { fullPath: string }[]; settings: Partial<LibrarySettings> }) =>
+    post<AdminLibrary>('/api/libraries', l),
+  /** folders, if given, is the whole list: existing folders keep their id, new ones have only fullPath. A folder left out is removed with its items. */
+  updateLibrary: (id: string, l: { name?: string; icon?: string; provider?: string; folders?: { id?: string; fullPath: string }[]; settings?: Partial<LibrarySettings> }) =>
+    patch<AdminLibrary>(`/api/libraries/${id}`, l),
+  deleteLibrary: (id: string) => del<unknown>(`/api/libraries/${id}`),
+  /** Starts a scan and returns once the server has accepted it; the scan runs on as a task. */
+  scanLibrary: (id: string, force = false) => post<unknown>(`/api/libraries/${id}/scan${force ? '?force=1' : ''}`),
+  reorderLibraries: (order: { id: string; newOrder: number }[]) => post<unknown>('/api/libraries/order', order),
+  /** Folders on the server, for picking a library folder. With no path: the top level. */
+  directories: (path?: string) =>
+    get<{ posix: boolean; directories: { path: string; dirname: string }[] }>(`/api/filesystem${path ? `?path=${encodeURIComponent(path)}` : ''}`),
+
+  tasks: () => get<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
+
+  /** The full settings come with /api/authorize. */
+  serverSettings: () => post<{ serverSettings: ServerSettings }>('/api/authorize').then((r) => r.serverSettings),
+  updateServerSettings: (s: Partial<ServerSettings>) => patch<{ serverSettings: ServerSettings }>('/api/settings', s).then((r) => r.serverSettings),
+  updateSortingPrefixes: (sortingPrefixes: string[]) =>
+    patch<{ serverSettings: ServerSettings }>('/api/sorting-prefixes', { sortingPrefixes }).then((r) => r.serverSettings),
+  validateCron: (expression: string) => post<unknown>('/api/validate-cron', { expression })
+}
+
+/** What each account type starts with, as the server sets it. */
+export function defaultPermissions(type: UserType): Permissions {
+  const adminOrUp = type === 'root' || type === 'admin'
+  return {
+    download: true,
+    update: adminOrUp,
+    delete: type === 'root',
+    upload: adminOrUp,
+    createEreader: adminOrUp,
+    accessAllLibraries: true,
+    accessAllTags: true,
+    accessExplicitContent: adminOrUp,
+    selectedTagsNotAccessible: false,
+    librariesAccessible: [],
+    itemTagsSelected: []
+  }
+}

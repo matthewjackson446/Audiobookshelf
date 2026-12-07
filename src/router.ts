@@ -22,6 +22,17 @@ export const router = createRouter({
     { path: '/read/:id', name: 'reader', component: () => import('./views/ReaderView.vue'), props: true },
     { path: '/item/:id', name: 'item', component: () => import('./views/ItemView.vue'), props: true },
     { path: '/search', name: 'search', component: () => import('./views/SearchView.vue') },
+    {
+      path: '/admin',
+      component: () => import('./views/admin/AdminView.vue'),
+      meta: { admin: true },
+      children: [
+        { path: '', redirect: { name: 'admin-users' } },
+        { path: 'users', name: 'admin-users', component: () => import('./views/admin/UsersView.vue') },
+        { path: 'libraries', name: 'admin-libraries', component: () => import('./views/admin/LibrariesView.vue') },
+        { path: 'server', name: 'admin-server', component: () => import('./views/admin/ServerView.vue') }
+      ]
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 }
@@ -36,4 +47,5 @@ router.beforeEach(async (to) => {
   }
   if (!to.meta.public && !auth.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
   if (to.name === 'login' && auth.isLoggedIn) return { name: 'home' }
+  if (to.matched.some((r) => r.meta.admin) && !auth.isAdmin) return { name: 'home' }
 })
