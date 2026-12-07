@@ -125,7 +125,11 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    from the issuer, on and off, for the official apps, since Shelf itself still signs in with passwords) and open
    RSS feeds (copy address, close), stats (server totals, a library in detail, a year in review) and metadata
    (rename, merge and delete tags and genres; custom metadata providers). `e2e/admin.spec.ts` runs them against the
-   official server. Still to come: the review queues.)*
+   official server. The review queues are Shelf Server's own (`/api/shelf/review/*`, kept in
+   `metadata/shelf/review.json`, not the database): possible duplicates by title and author, ASIN or ISBN, folders
+   whose files are tagged as several books, each dismissable or deletable; and matches found in the background,
+   shown field by field, written only for the fields ticked. Against the official server the page says it needs
+   Shelf Server.)*
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial running since 2026-12-07: `deploy/unraid/server-trial.sh` runs the committed server next to the official
     container on port 13379, on an imported copy of its database and metadata, with the library mounted read-only

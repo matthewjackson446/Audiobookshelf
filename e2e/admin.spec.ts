@@ -454,3 +454,8 @@ test('see server, library and yearly stats', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Year' }).selectOption(String(new Date().getFullYear() - 1))
   await expect(page.getByText(`books added, in ${new Date().getFullYear() - 1}`)).toBeVisible()
 })
+
+test('the review page says it needs Shelf Server', async ({ page }) => {
+  await page.goto('/admin/review')
+  await expect(page.getByText('Review needs Shelf Server')).toBeVisible()
+})

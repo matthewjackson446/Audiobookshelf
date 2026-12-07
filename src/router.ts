@@ -40,7 +40,8 @@ export const router = createRouter({
         { path: 'authentication', name: 'admin-auth', component: () => import('./views/admin/AuthView.vue') },
         { path: 'feeds', name: 'admin-feeds', component: () => import('./views/admin/FeedsView.vue') },
         { path: 'metadata', name: 'admin-metadata', component: () => import('./views/admin/MetadataView.vue') },
-        { path: 'stats', name: 'admin-stats', component: () => import('./views/admin/StatsView.vue') }
+        { path: 'stats', name: 'admin-stats', component: () => import('./views/admin/StatsView.vue') },
+        { path: 'review', name: 'admin-review', component: () => import('./views/admin/ReviewView.vue') }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

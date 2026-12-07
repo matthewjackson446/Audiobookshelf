@@ -15,6 +15,7 @@ import { configureMetadataRuntime } from './metadata/abs.js'
 import { RssFeedManager } from './feeds/manager.js'
 import { ShareManager } from './shares/manager.js'
 import { CoverSearchManager } from './metadata/coverSearch.js'
+import { ReviewQueues } from './review/review.js'
 import { QuickMatcher } from './metadata/quickMatch.js'
 import { configurePodcastRuntime } from './podcasts/abs.js'
 import { FolderWatcher, LibraryScanCrons } from './scanner/watcher.js'
@@ -110,6 +111,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
   configurePodcastRuntime(ctx)
   configureMetadataRuntime(ctx)
   ctx.matcher = new QuickMatcher(ctx)
+  ctx.review = new ReviewQueues(ctx)
   ctx.coverSearch = new CoverSearchManager(ctx)
   ctx.feeds = new RssFeedManager(ctx)
   ctx.feeds.init()

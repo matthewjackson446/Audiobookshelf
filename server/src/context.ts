@@ -9,6 +9,7 @@ import type { LogManager } from './logs.js'
 import type { RssFeedManager } from './feeds/manager.js'
 import type { ShareManager } from './shares/manager.js'
 import type { CoverSearchManager } from './metadata/coverSearch.js'
+import type { ReviewQueues } from './review/review.js'
 import type { QuickMatcher } from './metadata/quickMatch.js'
 import { getServerSettings, type ServerSettings } from './db/settings.js'
 import type { User } from './models/user.js'
@@ -33,6 +34,7 @@ export interface Ctx {
   libraryCrons: LibraryScanCrons
   podcasts: PodcastManager
   matcher: QuickMatcher
+  review: ReviewQueues
   coverSearch: CoverSearchManager
   feeds: RssFeedManager
   shares: ShareManager

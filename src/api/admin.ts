@@ -124,6 +124,53 @@ export interface MetadataProvider {
   createdAt: number
 }
 
+/** Review queues (a Shelf Server addition: the official server answers 404). */
+export type ReviewFieldValue = string | string[] | { name: string; sequence: string | null }[] | null
+export interface ReviewField {
+  key: 'title' | 'subtitle' | 'authors' | 'narrators' | 'series' | 'publishedYear' | 'publisher' | 'description' | 'genres' | 'language' | 'isbn' | 'asin'
+  current: ReviewFieldValue
+  proposed: ReviewFieldValue
+}
+export interface MatchProposal {
+  itemId: string
+  libraryId: string
+  provider: string
+  foundAt: number
+  title: string
+  author: string
+  confidence: number | null
+  cover: string | null
+  hasCover: boolean
+  fields: ReviewField[]
+}
+export interface MatchProgress {
+  libraryId: string
+  provider: string
+  done: number
+  total: number
+  found: number
+  finished: boolean
+  error: string | null
+}
+export interface ReviewItem {
+  id: string
+  title: string
+  author: string
+  relPath: string
+  duration: number
+  size: number
+  numAudioFiles: number
+  hasEbook: boolean
+  hasCover: boolean
+  addedAt: number
+}
+export interface DuplicateGroup {
+  key: string
+  kind: 'duplicate' | 'misgrouped'
+  reasons: string[]
+  items: ReviewItem[]
+}
+
 export interface Task {
   id: string
   action: string
@@ -352,6 +399,28 @@ export const admin = {
     post<{ genreMerged: boolean; numItemsUpdated: number }>('/api/genres/rename', { genre, newGenre }).then((r) => ({ merged: r.genreMerged, numItemsUpdated: r.numItemsUpdated })),
   deleteTag: (tag: string) => del<{ numItemsUpdated: number }>(`/api/tags/${b64(tag)}`),
   deleteGenre: (genre: string) => del<{ numItemsUpdated: number }>(`/api/genres/${b64(genre)}`),
+  /** Book providers for matching, the server's own and custom ones. */
+  bookProviders: () => get<{ providers: { books: { value: string; text: string }[] } }>('/api/search/providers').then((r) => r.providers.books),
+  duplicates: (libraryId: string) => get<{ groups: DuplicateGroup[] }>(`/api/shelf/review/duplicates?libraryId=${libraryId}`).then((r) => r.groups),
+  dismissDuplicate: (key: string) => post<unknown>('/api/shelf/review/duplicates/dismiss', { key }),
+  matchReview: (libraryId: string) => get<{ matches: MatchProposal[]; progress: MatchProgress | null }>(`/api/shelf/review/matches?libraryId=${libraryId}`),
+  findMatches: (libraryId: string, provider: string) =>
+    post<{ progress: MatchProgress }>('/api/shelf/review/matches/find', { libraryId, provider }).then((r) => r.progress),
+  rejectMatch: (itemId: string) => post<unknown>(`/api/shelf/review/matches/${itemId}/resolve`),
+  /** Saves the chosen fields (and the cover) through the ordinary item update, then takes the match off the queue. */
+  approveMatch: async (m: MatchProposal, keys: ReviewField['key'][], useCover: boolean) => {
+    const metadata: Record<string, unknown> = {}
+    for (const f of m.fields) {
+      if (!keys.includes(f.key)) continue
+      if (f.key === 'authors') metadata.authors = (f.proposed as string[]).map((name) => ({ name }))
+      else metadata[f.key] = f.proposed
+    }
+    if (Object.keys(metadata).length) await patch<unknown>(`/api/items/${m.itemId}/media`, { metadata })
+    if (useCover && m.cover) await post<unknown>(`/api/items/${m.itemId}/cover`, { url: m.cover })
+    await post<unknown>(`/api/shelf/review/matches/${m.itemId}/resolve`)
+  },
+  /** Deletes the item and its files from disk. */
+  deleteItemFiles: (id: string) => del<unknown>(`/api/items/${id}?hard=1`),
   metadataProviders: () => get<{ providers: MetadataProvider[] }>('/api/custom-metadata-providers').then((r) => r.providers),
   addMetadataProvider: (p: { name: string; url: string; mediaType: 'book' | 'podcast'; authHeaderValue?: string }) =>
     post<{ provider: MetadataProvider }>('/api/custom-metadata-providers', p).then((r) => r.provider),

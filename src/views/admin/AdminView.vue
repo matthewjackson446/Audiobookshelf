@@ -14,6 +14,7 @@ const sections = [
   { name: 'admin-server', label: 'Server' },
   { name: 'admin-stats', label: 'Stats' },
   { name: 'admin-metadata', label: 'Metadata' },
+  { name: 'admin-review', label: 'Review' },
   { name: 'admin-sessions', label: 'Sessions' },
   { name: 'admin-api-keys', label: 'API keys' },
   { name: 'admin-notifications', label: 'Notifications' },
