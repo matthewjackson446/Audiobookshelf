@@ -17,6 +17,21 @@ npm test
 npm run test:contract   # compares responses with the official server from ../e2e/start-abs.sh
 ```
 
+## Docker
+
+Like the official image, one container serves the web app (Shelf) and the API on the same port. Build it from the
+repo root, since it carries both:
+
+```sh
+docker build -f server/Dockerfile -t shelf-server .
+docker run -p 13378:80 -v ./config:/config -v ./metadata:/metadata -v /path/to/audiobooks:/audiobooks shelf-server
+```
+
+Open the port in a browser: on a new server, Shelf asks for the root account first. Outside Docker the server
+serves a built Shelf (`npm run build` in the repo root) from `SHELF_CLIENT_PATH`, or from `client/` next to `dist/`;
+without one it serves only the API. The web app needs the server at `/`, so it isn't served under a
+`ROUTER_BASE_PATH`.
+
 ## Moving from the official server
 
 Stop the official server (or copy its database), then import it:

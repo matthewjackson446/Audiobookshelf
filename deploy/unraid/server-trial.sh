@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the committed Shelf Server (server/) next to the official Audiobookshelf container, on a copy of its data:
-#   $SHELF_APPDATA/shelf-server-source/<sha>   server/ snapshot (build context; the three newest are kept)
+# Runs the committed Shelf Server (server/), with the Shelf web app on the same port, next to the official
+# Audiobookshelf container, on a copy of its data:
+#   $SHELF_APPDATA/shelf-server-source/<sha>   repo snapshot (build context; the three newest are kept)
 #   $SHELF_APPDATA/shelf-server                docker-compose.yml, .env, config/, metadata/, seed/
 #
 # The first run (or RESEED=1) takes an online backup of the official database with sqlite3, copies its metadata
@@ -29,23 +30,28 @@ LIBRARY_PATH="${LIBRARY_PATH:-/mnt/user/media}"         # host folder the offici
 LIBRARY_MOUNT="${LIBRARY_MOUNT:-/audiobooks}"           # ...and where it mounts it
 TZ="${TZ:-UTC}"
 RESEED="${RESEED:-0}"
+# GitHub repo for the web app's "Get the app" links: git origin unless set (empty hides them).
+if [ -z "${SHELF_RELEASES_REPO+x}" ]; then
+  SHELF_RELEASES_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
+fi
 SSH_OPTS=(-o BatchMode=yes)
 [ -n "${SHELF_KEY:-}" ] && SSH_OPTS+=(-i "$SHELF_KEY")
 ssh_t() { ssh "${SSH_OPTS[@]}" "$SHELF_HOST" "$@"; }
 
-if [ -n "$(git status --porcelain -- server)" ]; then
-  echo "server/ has uncommitted changes; only the committed HEAD is deployed." >&2
+if [ -n "$(git status --porcelain -- server src public index.html package.json)" ]; then
+  echo "There are uncommitted changes; only the committed HEAD is deployed." >&2
 fi
 SHA=$(git rev-parse --short=7 HEAD)
 SRC="$SHELF_APPDATA/shelf-server-source/$SHA"
 APP="$SHELF_APPDATA/shelf-server"
 
-echo "Sending server/ at $SHA to $SHELF_HOST:$SRC"
+echo "Sending the server and web app at $SHA to $SHELF_HOST:$SRC"
 ssh_t "mkdir -p '$SRC' '$APP/config' '$APP/metadata' '$APP/seed'"
-git archive --format=tar HEAD:server | ssh_t "tar -x -C '$SRC'"
+git archive --format=tar HEAD package.json package-lock.json index.html vite.config.ts pwa-assets.config.ts \
+  tsconfig.json tsconfig.app.json tsconfig.node.json public src server | ssh_t "tar -x -C '$SRC'"
 ssh_t "cat > '$APP/docker-compose.yml'" < "$HERE/server-trial.compose.yml"
 ssh_t "printf '%s\n' 'SERVER_SRC=$SRC' 'SERVER_VERSION=$SHA' 'SERVER_PORT=$SERVER_PORT' 'TZ=$TZ' \
-  'LIBRARY_PATH=$LIBRARY_PATH' 'LIBRARY_MOUNT=$LIBRARY_MOUNT' > '$APP/.env'"
+  'LIBRARY_PATH=$LIBRARY_PATH' 'LIBRARY_MOUNT=$LIBRARY_MOUNT' 'SHELF_RELEASES_REPO=$SHELF_RELEASES_REPO' > '$APP/.env'"
 
 echo "Building"
 ssh_t "cd '$APP' && docker compose build"
@@ -65,4 +71,4 @@ fi
 echo "Starting"
 ssh_t "cd '$APP' && docker compose up -d --remove-orphans && docker compose ps"
 ssh_t "cd '$SHELF_APPDATA/shelf-server-source' && ls -1t | tail -n +4 | xargs -r rm -rf"
-echo "Shelf Server $SHA is on port $SERVER_PORT of ${SHELF_HOST#*@}"
+echo "Shelf Server $SHA (with the web app) is on port $SERVER_PORT of ${SHELF_HOST#*@}"

@@ -122,7 +122,8 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial running since 2026-12-07: `deploy/unraid/server-trial.sh` runs the committed server next to the official
     container on port 13379, on an imported copy of its database and metadata, with the library mounted read-only
-    and podcast auto-download off in the copy. `RESEED=1` takes a fresh copy.)*
+    and podcast auto-download off in the copy. `RESEED=1` takes a fresh copy. Since the same day the image carries
+    the Shelf web app on the same port, as the official image does, with first-run setup of the root account.)*
 
 Rough size: milestones 0–3 are what makes it usable day to day; 4–8 are most of the remaining code.
 

@@ -15,24 +15,37 @@ const busy = ref(false)
 const error = ref<string | null>(null)
 const serverVersion = ref<string | null>(null)
 const openIdAvailable = ref(false)
+// A new server has no accounts: the first one made here is its root account.
+const setup = ref(false)
+const confirm = ref('')
 
 onMounted(async () => {
   try {
     const status = await abs.status()
     serverVersion.value = status.serverVersion ?? null
     openIdAvailable.value = !!status.authMethods?.includes('openid')
-    if (!status.isInit) error.value = 'This server has not been set up yet. Finish setup in the official web UI first.'
+    if (!status.isInit) {
+      setup.value = true
+      username.value = 'root'
+    }
   } catch {
     error.value = 'Cannot reach the Audiobookshelf server.'
   }
 })
 
 async function submit() {
-  busy.value = true
   error.value = null
+  if (setup.value && password.value !== confirm.value) {
+    error.value = "The passwords don't match."
+    return
+  }
+  busy.value = true
   try {
+    if (setup.value) await abs.init(username.value, password.value)
     await auth.login(username.value, password.value)
-    router.replace(typeof route.query.redirect === 'string' ? route.query.redirect : '/')
+    // A new server has no libraries yet: start where they're added.
+    if (setup.value) router.replace('/admin/libraries')
+    else router.replace(typeof route.query.redirect === 'string' ? route.query.redirect : '/')
   } catch (e) {
     error.value = e instanceof ApiError && e.status === 401 ? 'Wrong username or password.' : e instanceof Error ? e.message : 'Login failed.'
   } finally {
@@ -51,17 +64,23 @@ async function submit() {
           <p class="text-xs text-ink-500">for Audiobookshelf<template v-if="serverVersion"> · server v{{ serverVersion }}</template></p>
         </div>
       </div>
+      <p v-if="setup" class="text-sm text-ink-300">Welcome. This server is new: create its root account, which can manage everything.</p>
       <label class="block space-y-1.5">
         <span class="text-sm text-ink-300">Username</span>
         <input v-model="username" autocomplete="username" required class="field" />
       </label>
       <label class="block space-y-1.5">
         <span class="text-sm text-ink-300">Password</span>
-        <input v-model="password" type="password" autocomplete="current-password" class="field" />
+        <input v-model="password" type="password" :autocomplete="setup ? 'new-password' : 'current-password'" :required="setup" class="field" />
+      </label>
+      <label v-if="setup" class="block space-y-1.5">
+        <span class="text-sm text-ink-300">Confirm password</span>
+        <input v-model="confirm" type="password" autocomplete="new-password" required class="field" />
       </label>
       <p v-if="error" class="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-300">{{ error }}</p>
       <button :disabled="busy" class="w-full rounded-md bg-accent py-2.5 font-medium text-ink-950 transition hover:bg-accent-strong disabled:opacity-60">
-        {{ busy ? 'Signing in…' : 'Sign in' }}
+        <template v-if="setup">{{ busy ? 'Setting up…' : 'Create account' }}</template>
+        <template v-else>{{ busy ? 'Signing in…' : 'Sign in' }}</template>
       </button>
       <p v-if="openIdAvailable" class="text-center text-xs text-ink-500">Single sign-on isn't supported here yet. Use a local account.</p>
     </form>

@@ -1,6 +1,6 @@
 # Shelf on a Docker host, written by deploy.sh to $SHELF_APPDATA/shelf/docker-compose.yml.
 # The values come from .env next to this file, which deploy.sh writes from deploy.env.
-name: shelf
+name: ${SHELF_NAME:-shelf}
 
 services:
   shelf:
@@ -9,7 +9,7 @@ services:
       args:
         SHELF_RELEASES_REPO: ${SHELF_RELEASES_REPO:-}
     image: shelf:${SHELF_VERSION:-local}
-    container_name: shelf
+    container_name: ${SHELF_NAME:-shelf}
     restart: unless-stopped
     ports:
       - "${SHELF_PORT:-13380}:80"

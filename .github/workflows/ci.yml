@@ -41,8 +41,8 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm test
-      - name: Build the Docker image
-        run: docker build -t shelf-server:ci .
+      - name: Build the Docker image (server and web app, from the repo root)
+        run: docker build -f Dockerfile -t shelf-server:ci ..
 
   e2e:
     # Runs the Playwright tests against a disposable Audiobookshelf server with generated sample audio.

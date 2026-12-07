@@ -29,6 +29,7 @@ import { LogManager } from './logs.js'
 import { BackupManager } from './backups/manager.js'
 import { NotificationManager } from './notifications/manager.js'
 import { AbMergeManager, AudioMetadataManager } from './tools/manager.js'
+import { registerWebClient, webClientDir } from './webClient.js'
 
 export interface App {
   app: FastifyInstance
@@ -149,6 +150,8 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     },
     { prefix: config.routerBasePath }
   )
+  // The Shelf web client on the same port, when the image carries one.
+  await registerWebClient(app, webClientDir(), config.routerBasePath)
 
   sockets.attach(app.server, config.routerBasePath)
   app.addHook('onClose', async () => {
