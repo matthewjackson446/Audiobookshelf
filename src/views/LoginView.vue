@@ -15,6 +15,8 @@ const busy = ref(false)
 const error = ref<string | null>(null)
 const serverVersion = ref<string | null>(null)
 const openIdAvailable = ref(false)
+// The admin's note under the form (HTML, cleaned by the server).
+const customMessage = ref<string | null>(null)
 // A new server has no accounts: the first one made here is its root account.
 const setup = ref(false)
 const confirm = ref('')
@@ -24,6 +26,7 @@ onMounted(async () => {
     const status = await abs.status()
     serverVersion.value = status.serverVersion ?? null
     openIdAvailable.value = !!status.authMethods?.includes('openid')
+    customMessage.value = status.authFormData?.authLoginCustomMessage || null
     if (!status.isInit) {
       setup.value = true
       username.value = 'root'
@@ -82,6 +85,8 @@ async function submit() {
         <template v-if="setup">{{ busy ? 'Setting up…' : 'Create account' }}</template>
         <template v-else>{{ busy ? 'Signing in…' : 'Sign in' }}</template>
       </button>
+      <!-- eslint-disable-next-line vue/no-v-html -- the server sanitises it -->
+      <div v-if="customMessage && !setup" class="text-center text-sm text-ink-300" data-testid="login-message" v-html="customMessage" />
       <p v-if="openIdAvailable" class="text-center text-xs text-ink-500">Single sign-on isn't supported here yet. Use a local account.</p>
     </form>
   </div>

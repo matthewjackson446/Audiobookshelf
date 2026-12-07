@@ -235,6 +235,54 @@ export interface EmailSettings {
   ereaderDevices: EreaderDevice[]
 }
 
+/** How people sign in: passwords, OpenID Connect (single sign-on), and the OpenID provider's details. */
+export interface AuthSettings {
+  authLoginCustomMessage: string | null
+  authActiveAuthMethods: ('local' | 'openid')[]
+  authOpenIDIssuerURL: string | null
+  authOpenIDAuthorizationURL: string | null
+  authOpenIDTokenURL: string | null
+  authOpenIDUserInfoURL: string | null
+  authOpenIDJwksURL: string | null
+  authOpenIDLogoutURL: string | null
+  authOpenIDClientID: string | null
+  authOpenIDClientSecret: string | null
+  authOpenIDTokenSigningAlgorithm: string | null
+  authOpenIDButtonText: string | null
+  authOpenIDAutoLaunch: boolean
+  authOpenIDAutoRegister: boolean
+  authOpenIDMatchExistingBy: 'username' | 'email' | null
+  authOpenIDMobileRedirectURIs: string[]
+  authOpenIDGroupClaim: string | null
+  authOpenIDAdvancedPermsClaim: string | null
+  authOpenIDSubfolderForRedirectURLs: string | null
+}
+
+/** What an OpenID provider publishes about itself. */
+export interface IssuerConfig {
+  issuer: string
+  authorization_endpoint: string
+  token_endpoint: string
+  userinfo_endpoint: string
+  end_session_endpoint?: string
+  jwks_uri: string
+  id_token_signing_alg_values_supported?: string[]
+}
+
+/** An open RSS feed: a book, collection or series published as a podcast feed. */
+export interface RssFeed {
+  id: string
+  slug: string
+  userId: string
+  entityType: 'libraryItem' | 'collection' | 'series'
+  entityId: string
+  feedUrl: string
+  meta: { title: string; description: string | null; author: string | null; preventIndexing: boolean }
+  episodes: unknown[]
+  createdAt: number
+  updatedAt: number
+}
+
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
 
@@ -317,6 +365,15 @@ export const admin = {
   testEmail: () => post<unknown>('/api/emails/test'),
   /** The whole list of e-readers. */
   updateEreaders: (ereaderDevices: EreaderDevice[]) => post<{ ereaderDevices: EreaderDevice[] }>('/api/emails/ereader-devices', { ereaderDevices }).then((r) => r.ereaderDevices),
+
+  authSettings: () => get<AuthSettings>('/api/auth-settings'),
+  /** Only the fields given change. updated is false when nothing did. */
+  updateAuthSettings: (s: Partial<AuthSettings>) => patch<{ updated: boolean }>('/api/auth-settings', s),
+  /** Reads an OpenID provider's discovery document, through the server. */
+  issuerConfig: (issuer: string) => get<IssuerConfig>(`/auth/openid/config?issuer=${encodeURIComponent(issuer)}`),
+
+  feeds: () => get<{ feeds: RssFeed[] }>('/api/feeds').then((r) => r.feeds),
+  closeFeed: (id: string) => post<unknown>(`/api/feeds/${id}/close`),
 
   tasks: () => get<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
 

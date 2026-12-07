@@ -327,3 +327,71 @@ test('set up outgoing mail and e-readers', async ({ page }) => {
   const { ereaderDevices: _, id: __, ...restore } = before.settings
   await api('/api/emails/settings', { method: 'PATCH', body: restore })
 })
+
+test('set the sign-in message and set up OpenID', async ({ page }) => {
+  type Auth = Record<string, unknown> & { authActiveAuthMethods: string[]; authLoginCustomMessage: string | null }
+  const auth = () => api<Auth>('/api/auth-settings')
+  const before = await auth()
+  const restore = () => {
+    const { authOpenIDSamplePermissions: _, ...rest } = before
+    return api('/api/auth-settings', { method: 'PATCH', body: { ...rest, authLoginCustomMessage: before.authLoginCustomMessage ?? '' } })
+  }
+  try {
+    await page.goto('/admin/authentication')
+    await page.getByLabel(/Sign-in page message/).fill('Ask Matt for an account.')
+    await page.getByLabel(/Sign-in page message/).blur()
+    await expect.poll(async () => (await auth()).authLoginCustomMessage).toBe('Ask Matt for an account.')
+    const status = await (await fetch(`${abs.url}/status`)).json()
+    expect(status.authFormData.authLoginCustomMessage).toBe('Ask Matt for an account.')
+
+    // Turning OpenID on needs the provider's details.
+    await page.getByLabel('Issuer').fill('https://sso.e2e.invalid')
+    await page.getByLabel('Client ID').fill('')
+    await page.getByRole('button', { name: 'Save and turn on' }).click()
+    await expect(page.getByRole('status')).toContainText('To turn OpenID on, fill in the')
+    // Nothing answers at that issuer.
+    await page.getByRole('button', { name: 'Fill in from issuer' }).click()
+    await expect(page.getByRole('status')).toContainText('Couldn’t read the provider’s settings')
+
+    for (const [label, value] of [
+      ['Authorize URL', 'https://sso.e2e.invalid/authorize'],
+      ['Token URL', 'https://sso.e2e.invalid/token'],
+      ['User info URL', 'https://sso.e2e.invalid/userinfo'],
+      ['JWKS URL', 'https://sso.e2e.invalid/jwks'],
+      ['Client ID', 'shelf-e2e'],
+      ['Client secret', 'not-a-real-secret']
+    ]) await page.getByLabel(label, { exact: true }).fill(value)
+    const alg = page.getByLabel('Signing algorithm')
+    if ((await alg.evaluate((e) => e.tagName)) === 'SELECT') await alg.selectOption({ index: 0 })
+    else await alg.fill('RS256')
+    await expect(page.getByText(/\/auth\/openid\/callback$/)).toBeVisible()
+    await page.getByRole('button', { name: 'Save and turn on' }).click()
+    await expect(page.getByRole('status')).toContainText('OpenID sign-in is on')
+    await expect(page.getByTestId('openid-state')).toHaveText('On')
+    expect((await auth()).authActiveAuthMethods.sort()).toEqual(['local', 'openid'])
+    expect((await auth()).authOpenIDClientID).toBe('shelf-e2e')
+
+    await page.getByRole('button', { name: 'Turn off' }).click()
+    await expect(page.getByTestId('openid-state')).toHaveText('Off')
+    expect((await auth()).authActiveAuthMethods).toEqual(['local'])
+  } finally {
+    await restore()
+  }
+})
+
+test('see open RSS feeds and close one', async ({ page }) => {
+  type Feed = { id: string; slug: string }
+  const feeds = async () => (await api<{ feeds: Feed[] }>('/api/feeds')).feeds
+  for (const f of (await feeds()).filter((f) => f.slug === 'e2e-feed')) await api(`/api/feeds/${f.id}/close`, { method: 'POST' })
+  const book = await itemByTitle('A Standalone Tale')
+  await api(`/api/feeds/item/${book.id}/open`, { method: 'POST', body: { serverAddress: abs.url, slug: 'e2e-feed' } })
+
+  await page.goto('/admin/feeds')
+  const row = page.getByTestId('feed-list').getByRole('listitem').filter({ hasText: 'A Standalone Tale' })
+  await expect(row).toContainText('/feed/e2e-feed')
+  await expect(row).toContainText('Book or podcast')
+  await row.getByRole('button', { name: 'Close', exact: true }).click()
+  await row.getByRole('button', { name: 'Close feed' }).click()
+  await expect(row).toHaveCount(0)
+  expect((await feeds()).some((f) => f.slug === 'e2e-feed')).toBe(false)
+})

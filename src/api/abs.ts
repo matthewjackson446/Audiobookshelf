@@ -34,7 +34,7 @@ function deviceId() {
 }
 
 export const abs = {
-  status: () => get<{ isInit: boolean; serverVersion?: string; authMethods?: string[] }>('/status'),
+  status: () => get<{ isInit: boolean; serverVersion?: string; authMethods?: string[]; authFormData?: { authLoginCustomMessage?: string | null } }>('/status'),
 
   /** First run: creates the root account on a server with no users. */
   init: (username: string, password: string) => post<unknown>('/init', { newRoot: { username, password } }, { noRetry: true }),

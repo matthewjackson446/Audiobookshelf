@@ -36,7 +36,9 @@ export const router = createRouter({
         { path: 'sessions', name: 'admin-sessions', component: () => import('./views/admin/SessionsView.vue') },
         { path: 'api-keys', name: 'admin-api-keys', component: () => import('./views/admin/ApiKeysView.vue') },
         { path: 'notifications', name: 'admin-notifications', component: () => import('./views/admin/NotificationsView.vue') },
-        { path: 'email', name: 'admin-email', component: () => import('./views/admin/EmailView.vue') }
+        { path: 'email', name: 'admin-email', component: () => import('./views/admin/EmailView.vue') },
+        { path: 'authentication', name: 'admin-auth', component: () => import('./views/admin/AuthView.vue') },
+        { path: 'feeds', name: 'admin-feeds', component: () => import('./views/admin/FeedsView.vue') }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

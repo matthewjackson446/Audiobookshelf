@@ -16,6 +16,8 @@ const sections = [
   { name: 'admin-api-keys', label: 'API keys' },
   { name: 'admin-notifications', label: 'Notifications' },
   { name: 'admin-email', label: 'Email' },
+  { name: 'admin-auth', label: 'Authentication' },
+  { name: 'admin-feeds', label: 'RSS feeds' },
   { name: 'admin-backups', label: 'Backups' },
   { name: 'admin-logs', label: 'Logs' }
 ]
