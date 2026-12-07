@@ -231,3 +231,99 @@ test('make an API key, turn it off and delete it', async ({ page }) => {
   await expect(row).toHaveCount(0)
   expect((await api<{ apiKeys: { name: string }[] }>('/api/api-keys')).apiKeys.some((k) => k.name === 'e2e key')).toBe(false)
 })
+
+test('add, change, turn off and delete a notification', async ({ page }) => {
+  type Settings = { appriseApiUrl: string | null; maxFailedAttempts: number; maxNotificationQueue: number; notifications: { id: string; eventName: string; urls: string[]; titleTemplate: string; enabled: boolean }[] }
+  const settings = async () => (await api<{ settings: Settings }>('/api/notifications')).settings
+  const before = await settings()
+  for (const n of before.notifications.filter((n) => n.urls.includes('json://e2e.invalid/hook'))) await api(`/api/notifications/${n.id}`, { method: 'DELETE' })
+
+  await page.goto('/admin/notifications')
+  await page.getByRole('button', { name: 'New notification' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New notification' })
+  await dialog.getByLabel('When').selectOption('onBackupCompleted')
+  await expect(dialog.getByLabel('Title')).toHaveValue('Backup Completed')
+  await dialog.getByLabel('Send to').fill('json://e2e.invalid/hook')
+  await dialog.getByLabel('Title').fill('Backed up: ')
+  await dialog.getByRole('button', { name: 'backupSize' }).click()
+  await expect(dialog.getByLabel('Title')).toHaveValue('Backed up: {{backupSize}}')
+  await dialog.getByRole('button', { name: 'Add notification' }).click()
+  await expect(dialog).toBeHidden()
+
+  const made = (await settings()).notifications.find((n) => n.urls.includes('json://e2e.invalid/hook'))!
+  expect(made).toMatchObject({ eventName: 'onBackupCompleted', titleTemplate: 'Backed up: {{backupSize}}', enabled: true })
+  const row = page.getByTestId('notification-list').getByRole('listitem').filter({ hasText: 'Backup finished' })
+  // Without an Apprise address there's nothing to test with.
+  if (!before.appriseApiUrl) await expect(row.getByRole('button', { name: 'Test' })).toBeDisabled()
+
+  await row.getByRole('checkbox', { name: 'On' }).uncheck()
+  await expect(row).toContainText('Off')
+  await expect.poll(async () => (await settings()).notifications.find((n) => n.id === made.id)?.enabled).toBe(false)
+
+  await row.getByRole('button', { name: 'Edit' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit Backup finished' })
+  await edit.getByLabel('Message').fill('Done.')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  await expect.poll(async () => (await settings()).notifications.find((n) => n.id === made.id)?.urls).toEqual(['json://e2e.invalid/hook'])
+
+  await row.getByRole('button', { name: /Delete the Backup finished/ }).click()
+  await row.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  expect((await settings()).notifications.some((n) => n.id === made.id)).toBe(false)
+
+  // The Apprise address saves on its own, and goes back afterwards.
+  await page.getByLabel('Apprise API address').fill('http://apprise.invalid:8000/notify')
+  await page.getByLabel('Apprise API address').blur()
+  await expect.poll(async () => (await settings()).appriseApiUrl).toBe('http://apprise.invalid:8000/notify')
+  await api('/api/notifications', { method: 'PATCH', body: { appriseApiUrl: before.appriseApiUrl, maxFailedAttempts: before.maxFailedAttempts, maxNotificationQueue: before.maxNotificationQueue } })
+})
+
+test('set up outgoing mail and e-readers', async ({ page }) => {
+  type Email = { host: string | null; port: number; secure: boolean; fromAddress: string | null; ereaderDevices: { name: string; email: string; availabilityOption: string; users?: string[] }[] }
+  const email = async () => (await api<{ settings: Email }>('/api/emails/settings')).settings
+  const before = await api<{ settings: Record<string, unknown> }>('/api/emails/settings')
+
+  await page.goto('/admin/email')
+  await page.getByLabel('Mail server').fill('smtp.e2e.invalid')
+  await page.getByLabel('Port', { exact: true }).fill('587')
+  await page.getByLabel(/Encrypted from the start/).uncheck()
+  await page.getByLabel('Send from').fill('shelf@e2e.invalid')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+  expect(await email()).toMatchObject({ host: 'smtp.e2e.invalid', port: 587, secure: false, fromAddress: 'shelf@e2e.invalid' })
+
+  // Nothing answers there, so the test email fails and says so.
+  await page.getByRole('button', { name: 'Send a test email' }).click()
+  await expect(page.getByText(/The test email wasn’t sent/)).toBeVisible({ timeout: 30_000 })
+
+  await page.getByRole('button', { name: 'Add e-reader' }).click()
+  const add = page.getByRole('dialog', { name: 'Add e-reader' })
+  await add.getByLabel('Name').fill('E2E Kindle')
+  await add.getByLabel('Its email address').fill('e2e@kindle.invalid')
+  await add.getByLabel('Who can send to it').selectOption('specificUsers')
+  await add.getByRole('checkbox', { name: abs.username }).check()
+  await add.getByRole('button', { name: 'Add e-reader' }).click()
+  await expect(add).toBeHidden()
+  const list = page.getByTestId('ereader-list')
+  await expect(list).toContainText(`e2e@kindle.invalid · ${abs.username}`)
+  const device = (await email()).ereaderDevices.find((d) => d.name === 'E2E Kindle')!
+  expect(device.availabilityOption).toBe('specificUsers')
+  expect(device.users).toHaveLength(1)
+
+  const row = list.getByRole('listitem').filter({ hasText: 'E2E Kindle' })
+  await row.getByRole('button', { name: 'Edit' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit E2E Kindle' })
+  await edit.getByLabel('Who can send to it').selectOption('userOrUp')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(row).toContainText('Users and admins')
+  await expect.poll(async () => (await email()).ereaderDevices.find((d) => d.name === 'E2E Kindle')?.availabilityOption).toBe('userOrUp')
+
+  await row.getByRole('button', { name: 'Remove E2E Kindle' }).click()
+  await row.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(row).toHaveCount(0)
+  expect((await email()).ereaderDevices.some((d) => d.name === 'E2E Kindle')).toBe(false)
+
+  const { ereaderDevices: _, id: __, ...restore } = before.settings
+  await api('/api/emails/settings', { method: 'PATCH', body: restore })
+})

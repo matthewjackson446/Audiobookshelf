@@ -179,6 +179,62 @@ export interface ApiKey {
   user: { id: string; username: string; type: string } | null
 }
 
+/** An event the server can send a notification for, with the template variables it fills in. */
+export interface NotificationEvent {
+  name: string
+  requiresLibrary: boolean
+  libraryMediaType?: 'book' | 'podcast'
+  description: string
+  variables: string[]
+  defaults: { title: string; body: string }
+}
+
+/** A notification: when the event happens, Apprise sends the title and body to each URL. */
+export interface AppNotification {
+  id: string
+  libraryId: string | null
+  eventName: string
+  urls: string[]
+  titleTemplate: string
+  bodyTemplate: string
+  enabled: boolean
+  type: string | null
+  lastFiredAt: number | null
+  lastAttemptFailed: boolean
+  numConsecutiveFailedAttempts: number
+  numTimesFired: number
+}
+
+export interface NotificationSettings {
+  appriseApiUrl: string | null
+  maxFailedAttempts: number
+  maxNotificationQueue: number
+  notifications: AppNotification[]
+}
+
+export type NotificationDraft = Pick<AppNotification, 'libraryId' | 'eventName' | 'urls' | 'titleTemplate' | 'bodyTemplate' | 'enabled' | 'type'>
+
+/** An e-reader that ebooks can be emailed to, and who may send to it. */
+export interface EreaderDevice {
+  name: string
+  email: string
+  availabilityOption: 'adminOrUp' | 'userOrUp' | 'guestOrUp' | 'specificUsers'
+  users?: string[]
+}
+
+/** The server's outgoing mail (SMTP) settings. */
+export interface EmailSettings {
+  host: string | null
+  port: number
+  secure: boolean
+  rejectUnauthorized: boolean
+  user: string | null
+  pass: string | null
+  testAddress: string | null
+  fromAddress: string | null
+  ereaderDevices: EreaderDevice[]
+}
+
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
 
@@ -245,6 +301,22 @@ export const admin = {
     post<{ apiKey: ApiKey & { apiKey: string } }>('/api/api-keys', k).then((r) => r.apiKey),
   updateApiKey: (id: string, k: { userId?: string; isActive?: boolean }) => patch<{ apiKey: ApiKey }>(`/api/api-keys/${id}`, k).then((r) => r.apiKey),
   deleteApiKey: (id: string) => del<unknown>(`/api/api-keys/${id}`),
+
+  notifications: () => get<{ data: { events: NotificationEvent[] }; settings: NotificationSettings }>('/api/notifications'),
+  /** All three are sent: the server resets any left out. */
+  updateNotificationSettings: (s: Pick<NotificationSettings, 'appriseApiUrl' | 'maxFailedAttempts' | 'maxNotificationQueue'>) => patch<unknown>('/api/notifications', s),
+  createNotification: (n: NotificationDraft) => post<NotificationSettings>('/api/notifications', n),
+  updateNotification: (id: string, n: Partial<NotificationDraft>) => patch<NotificationSettings>(`/api/notifications/${id}`, { ...n, id }),
+  deleteNotification: (id: string) => del<NotificationSettings>(`/api/notifications/${id}`),
+  /** Sends this notification once with sample values. */
+  testNotification: (id: string) => get<unknown>(`/api/notifications/${id}/test`),
+
+  emailSettings: () => get<{ settings: EmailSettings }>('/api/emails/settings').then((r) => r.settings),
+  updateEmailSettings: (s: Partial<Omit<EmailSettings, 'ereaderDevices'>>) => patch<{ settings: EmailSettings }>('/api/emails/settings', s).then((r) => r.settings),
+  /** Sends a test email to the test address (or the from address). */
+  testEmail: () => post<unknown>('/api/emails/test'),
+  /** The whole list of e-readers. */
+  updateEreaders: (ereaderDevices: EreaderDevice[]) => post<{ ereaderDevices: EreaderDevice[] }>('/api/emails/ereader-devices', { ereaderDevices }).then((r) => r.ereaderDevices),
 
   tasks: () => get<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
 

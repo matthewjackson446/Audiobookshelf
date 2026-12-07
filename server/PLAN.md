@@ -120,8 +120,9 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    (scanner, storage, sorting, log level), backups (make, download, upload, restore, delete, schedule, how many to
    keep, folder), logs (today's log, live, filtered by level and text), listening sessions (playing now, with
    close; history by account, sorted, paged, with delete) and API keys (make, shown once, on/off, delete).
-   `e2e/admin.spec.ts` runs them against the official server. Still to come: notifications, email, authentication
-   (OpenID), RSS feeds, metadata tools, stats and the review queues.)*
+   notifications (Apprise address, add and edit with template details, on/off, test, delete) and email (SMTP,
+   test email, e-readers and who may send to them). `e2e/admin.spec.ts` runs them against the official server.
+   Still to come: authentication (OpenID), RSS feeds, metadata tools, stats and the review queues.)*
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial running since 2026-12-07: `deploy/unraid/server-trial.sh` runs the committed server next to the official
     container on port 13379, on an imported copy of its database and metadata, with the library mounted read-only
