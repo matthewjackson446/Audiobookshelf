@@ -86,6 +86,44 @@ export interface LibraryStats {
   totalGenres?: number
 }
 
+export interface LibraryStatsDetail extends LibraryStats {
+  largestItems: { id: string; title: string | null; size: number }[]
+  longestItems: { id: string; title: string | null; duration: number | null }[]
+  authorsWithCount?: { id: string; name: string; count: number }[]
+  genresWithCount: { genre: string; count: number }[]
+}
+
+export interface ServerStats {
+  books: { totalSize: number; numItems: number; numAudioFiles: number }
+  podcasts: { totalSize: number; numItems: number; numAudioFiles: number }
+  total: { totalSize: number; numItems: number; numAudioFiles: number }
+}
+
+export interface YearStats {
+  numListeningSessions: number
+  numBooksAdded: number
+  numAuthorsAdded: number
+  totalBooksAddedSize: number
+  totalBooksAddedDuration: number
+  booksAddedWithCovers: string[]
+  totalBooksSize: number
+  totalBooksDuration: number
+  totalListeningTime: number
+  numBooks: number
+  topAuthors: { name: string; time: number }[]
+  topNarrators: { name: string; time: number }[]
+  topGenres: { genre: string; time: number }[]
+}
+
+export interface MetadataProvider {
+  id: string
+  name: string
+  mediaType: 'book' | 'podcast'
+  url: string
+  authHeaderValue: string | null
+  createdAt: number
+}
+
 export interface Task {
   id: string
   action: string
@@ -283,6 +321,9 @@ export interface RssFeed {
   updatedAt: number
 }
 
+/** Tags and genres go in the path base64-encoded (UTF-8), as the server expects. */
+const b64 = (v: string) => encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(v))))
+
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
 
@@ -298,7 +339,23 @@ export const admin = {
   unlinkOpenId: (id: string) => patch<unknown>(`/api/users/${id}/openid-unlink`, {}),
 
   libraries: () => get<{ libraries: AdminLibrary[] }>('/api/libraries').then((r) => r.libraries.sort((a, b) => a.displayOrder - b.displayOrder)),
-  libraryStats: (id: string) => get<LibraryStats>(`/api/libraries/${id}/stats`),
+  libraryStats: (id: string) => get<LibraryStatsDetail>(`/api/libraries/${id}/stats`),
+  serverStats: () => get<ServerStats>('/api/stats/server'),
+  yearStats: (year: number) => get<YearStats>(`/api/stats/year/${year}`),
+
+  tags: () => get<{ tags: string[] }>('/api/tags').then((r) => r.tags),
+  genres: () => get<{ genres: string[] }>('/api/genres').then((r) => r.genres),
+  /** Renames on every item; renaming to one that exists merges them. */
+  renameTag: (tag: string, newTag: string) =>
+    post<{ tagMerged: boolean; numItemsUpdated: number }>('/api/tags/rename', { tag, newTag }).then((r) => ({ merged: r.tagMerged, numItemsUpdated: r.numItemsUpdated })),
+  renameGenre: (genre: string, newGenre: string) =>
+    post<{ genreMerged: boolean; numItemsUpdated: number }>('/api/genres/rename', { genre, newGenre }).then((r) => ({ merged: r.genreMerged, numItemsUpdated: r.numItemsUpdated })),
+  deleteTag: (tag: string) => del<{ numItemsUpdated: number }>(`/api/tags/${b64(tag)}`),
+  deleteGenre: (genre: string) => del<{ numItemsUpdated: number }>(`/api/genres/${b64(genre)}`),
+  metadataProviders: () => get<{ providers: MetadataProvider[] }>('/api/custom-metadata-providers').then((r) => r.providers),
+  addMetadataProvider: (p: { name: string; url: string; mediaType: 'book' | 'podcast'; authHeaderValue?: string }) =>
+    post<{ provider: MetadataProvider }>('/api/custom-metadata-providers', p).then((r) => r.provider),
+  deleteMetadataProvider: (id: string) => del<unknown>(`/api/custom-metadata-providers/${id}`),
   createLibrary: (l: { name: string; mediaType: 'book' | 'podcast'; icon: string; provider: string; folders: { fullPath: string }[]; settings: Partial<LibrarySettings> }) =>
     post<AdminLibrary>('/api/libraries', l),
   /** folders, if given, is the whole list: existing folders keep their id, new ones have only fullPath. A folder left out is removed with its items. */

@@ -38,7 +38,9 @@ export const router = createRouter({
         { path: 'notifications', name: 'admin-notifications', component: () => import('./views/admin/NotificationsView.vue') },
         { path: 'email', name: 'admin-email', component: () => import('./views/admin/EmailView.vue') },
         { path: 'authentication', name: 'admin-auth', component: () => import('./views/admin/AuthView.vue') },
-        { path: 'feeds', name: 'admin-feeds', component: () => import('./views/admin/FeedsView.vue') }
+        { path: 'feeds', name: 'admin-feeds', component: () => import('./views/admin/FeedsView.vue') },
+        { path: 'metadata', name: 'admin-metadata', component: () => import('./views/admin/MetadataView.vue') },
+        { path: 'stats', name: 'admin-stats', component: () => import('./views/admin/StatsView.vue') }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

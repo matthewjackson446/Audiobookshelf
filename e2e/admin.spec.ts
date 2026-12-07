@@ -345,11 +345,11 @@ test('set the sign-in message and set up OpenID', async ({ page }) => {
     expect(status.authFormData.authLoginCustomMessage).toBe('Ask Matt for an account.')
 
     // Turning OpenID on needs the provider's details.
-    await page.getByLabel('Issuer').fill('https://sso.e2e.invalid')
+    await page.getByLabel('Issuer').fill('http://127.0.0.1:9')
     await page.getByLabel('Client ID').fill('')
     await page.getByRole('button', { name: 'Save and turn on' }).click()
     await expect(page.getByRole('status')).toContainText('To turn OpenID on, fill in the')
-    // Nothing answers at that issuer.
+    // Nothing answers at that issuer (a closed port, so it fails at once).
     await page.getByRole('button', { name: 'Fill in from issuer' }).click()
     await expect(page.getByRole('status')).toContainText('Couldn’t read the provider’s settings')
 
@@ -394,4 +394,63 @@ test('see open RSS feeds and close one', async ({ page }) => {
   await row.getByRole('button', { name: 'Close feed' }).click()
   await expect(row).toHaveCount(0)
   expect((await feeds()).some((f) => f.slug === 'e2e-feed')).toBe(false)
+})
+
+test('rename and delete a tag, and add a metadata provider', async ({ page }) => {
+  type Item = { id: string; media: { tags: string[]; metadata: { genres: string[] } } }
+  const book = await itemByTitle('A Standalone Tale')
+  const tagsOf = async () => (await api<Item>(`/api/items/${book.id}`)).media.tags
+  const before = await tagsOf()
+  type Provider = { id: string; name: string }
+  const providers = async () => (await api<{ providers: Provider[] }>('/api/custom-metadata-providers')).providers
+  for (const p of (await providers()).filter((p) => p.name === 'E2E metadata')) await api(`/api/custom-metadata-providers/${p.id}`, { method: 'DELETE' })
+  await api(`/api/items/${book.id}/media`, { method: 'PATCH', body: { tags: [...before.filter((t) => !t.startsWith('e2e')), 'e2e tag'] } })
+  try {
+    await page.goto('/admin/metadata')
+    const tags = page.getByTestId('tag-list')
+    await page.getByLabel('Filter tags').fill('e2e')
+    const row = tags.getByRole('listitem').filter({ hasText: 'e2e tag' })
+    await row.getByRole('button', { name: 'Rename' }).click()
+    await page.getByLabel('New name for e2e tag').fill('e2e tag renamed')
+    await page.getByRole('button', { name: 'Rename', exact: true }).first().click()
+    await expect(page.getByRole('status')).toContainText('Renamed “e2e tag” to “e2e tag renamed” on 1 item.')
+    expect(await tagsOf()).toContain('e2e tag renamed')
+
+    const renamed = tags.getByRole('listitem').filter({ hasText: 'e2e tag renamed' })
+    await renamed.getByRole('button', { name: 'Delete' }).click()
+    await renamed.getByRole('button', { name: 'Remove' }).click()
+    await expect(page.getByRole('status')).toContainText('Removed “e2e tag renamed” from 1 item.')
+    expect((await tagsOf()).some((t) => t.startsWith('e2e'))).toBe(false)
+
+    await page.getByRole('button', { name: 'Add provider' }).click()
+    const form = page.getByRole('form', { name: 'New provider' })
+    await form.getByLabel('Name').fill('E2E metadata')
+    await form.getByLabel('URL').fill('not a url')
+    await form.getByRole('button', { name: 'Add provider' }).click()
+    await expect(page.getByRole('alert')).toContainText('isn’t a valid URL')
+    await form.getByLabel('URL').fill('https://metadata.e2e.invalid')
+    await form.getByRole('button', { name: 'Add provider' }).click()
+    const provider = page.getByTestId('provider-list').getByRole('listitem').filter({ hasText: 'E2E metadata' })
+    await expect(provider).toContainText('https://metadata.e2e.invalid')
+    expect((await providers()).some((p) => p.name === 'E2E metadata')).toBe(true)
+    await provider.getByRole('button', { name: 'Delete' }).click()
+    await provider.getByRole('button', { name: 'Delete provider' }).click()
+    await expect(provider).toHaveCount(0)
+    expect((await providers()).some((p) => p.name === 'E2E metadata')).toBe(false)
+  } finally {
+    await api(`/api/items/${book.id}/media`, { method: 'PATCH', body: { tags: before } })
+  }
+})
+
+test('see server, library and yearly stats', async ({ page }) => {
+  const server = await api<{ total: { numItems: number } }>('/api/stats/server')
+  await page.goto('/admin/stats')
+  await expect(page.getByTestId('server-stats').getByRole('row', { name: /Total/ })).toContainText(server.total.numItems.toLocaleString())
+  await expect(page.getByTestId('library-stats')).toContainText('Items')
+  await expect(page.getByText('Longest')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Library' }).selectOption({ label: 'Podcasts' })
+  await expect(page.getByTestId('library-stats')).not.toContainText('Authors')
+  await expect(page.getByTestId('year-stats')).toContainText('Listened')
+  await page.getByRole('combobox', { name: 'Year' }).selectOption(String(new Date().getFullYear() - 1))
+  await expect(page.getByText(`books added, in ${new Date().getFullYear() - 1}`)).toBeVisible()
 })

@@ -123,8 +123,9 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    notifications (Apprise address, add and edit with template details, on/off, test, delete) and email (SMTP,
    test email, e-readers and who may send to them), authentication (sign-in page message; OpenID details filled in
    from the issuer, on and off, for the official apps, since Shelf itself still signs in with passwords) and open
-   RSS feeds (copy address, close). `e2e/admin.spec.ts` runs them against the official server.
-   Still to come: metadata tools, stats and the review queues.)*
+   RSS feeds (copy address, close), stats (server totals, a library in detail, a year in review) and metadata
+   (rename, merge and delete tags and genres; custom metadata providers). `e2e/admin.spec.ts` runs them against the
+   official server. Still to come: the review queues.)*
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial running since 2026-12-07: `deploy/unraid/server-trial.sh` runs the committed server next to the official
     container on port 13379, on an imported copy of its database and metadata, with the library mounted read-only
