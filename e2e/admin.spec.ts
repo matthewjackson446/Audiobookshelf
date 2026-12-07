@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { abs, api, signIn } from './helpers'
 
@@ -120,4 +121,57 @@ test('change a server setting', async ({ page }) => {
   await expect
     .poll(async () => (await api<{ serverSettings: { scannerParseSubtitle: boolean } }>('/api/authorize', { method: 'POST' })).serverSettings.scannerParseSubtitle)
     .toBe(before)
+})
+
+type Backup = { id: string; filename: string }
+const backups = async () => (await api<{ backups: Backup[] }>('/api/backups')).backups
+
+test('make, download, upload and delete backups', async ({ page }) => {
+  const before = new Set((await backups()).map((b) => b.id))
+  await page.goto('/admin/backups')
+  await page.getByRole('button', { name: 'Back up now' }).click()
+  await expect.poll(async () => (await backups()).filter((b) => !before.has(b.id)).length).toBe(1)
+  const made = (await backups()).find((b) => !before.has(b.id))!
+  const list = page.getByTestId('backup-list')
+  const row = list.getByRole('listitem').filter({ hasText: made.filename })
+  await expect(row).toBeVisible()
+
+  const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: 'Download' }).click()])
+  expect(download.suggestedFilename()).toBe(made.filename)
+  const buffer = readFileSync(await download.path())
+
+  // The server refuses a backup it already has, so delete it, then upload it back.
+  await row.getByRole('button', { name: /Delete the backup/ }).click()
+  await row.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(row).toBeHidden()
+  expect((await backups()).some((b) => b.id === made.id)).toBe(false)
+  await page.getByTestId('backup-upload').setInputFiles({ name: made.filename, mimeType: 'application/zip', buffer })
+  await expect(row).toBeVisible()
+
+  // The restore dialog warns, and can be left without restoring.
+  await row.getByRole('button', { name: 'Restore' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Restore this backup?' })
+  await expect(dialog).toContainText('Anything changed since is lost')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+
+  for (const b of await backups()) if (!before.has(b.id)) await api(`/api/backups/${b.id}`, { method: 'DELETE' })
+})
+
+test('read the server log, live and filtered', async ({ page }) => {
+  const before = new Set((await backups()).map((b) => b.id))
+  await page.goto('/admin/logs')
+  const lines = page.getByTestId('log-lines')
+  await expect(lines.getByTestId('log-line').first()).toBeVisible()
+  // Give the live log a moment to start, then make the server write lines.
+  await page.waitForTimeout(1000)
+  await api('/api/backups', { method: 'POST' })
+  await expect(lines).toContainText('Backup successful')
+  await page.getByRole('searchbox', { name: 'Filter the log' }).fill('Backup successful')
+  await expect(lines.getByTestId('log-line')).not.toHaveCount(0)
+  for (const text of await lines.getByTestId('log-line').allTextContents()) expect(text).toContain('Backup successful')
+  await page.getByRole('combobox', { name: 'Lowest level shown' }).selectOption('Errors')
+  await expect(lines).not.toContainText('Backup successful')
+
+  for (const b of await backups()) if (!before.has(b.id)) await api(`/api/backups/${b.id}`, { method: 'DELETE' })
 })

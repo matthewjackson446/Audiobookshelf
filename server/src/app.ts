@@ -44,7 +44,9 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     logger: opts.logger === false ? false : { level: initialLevel, stream: logs.stream },
     // Clients send large progress-sync and upload bodies.
     bodyLimit: 50 * 1024 * 1024,
-    trustProxy: true
+    trustProxy: true,
+    // As upstream: a line per request would bury everything else in the log (and its daily files).
+    disableRequestLogging: true
   })
 
   // Clients send `Content-Type: application/json` with an empty body on some POSTs; Express accepts that.

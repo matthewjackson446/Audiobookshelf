@@ -1,6 +1,6 @@
 // Server administration: users, libraries, scans and server settings. Admin (or root) accounts only; the server
 // checks every call. The shapes are the official server's (v2.38), which Shelf Server serves too.
-import { get, post, request } from './client'
+import { ApiError, authFetch, get, post, request } from './client'
 
 export type UserType = 'root' | 'admin' | 'user' | 'guest'
 
@@ -124,6 +124,25 @@ export interface ServerSettings {
   language: string
 }
 
+/** A backup on the server: a zip of its database and covers. */
+export interface Backup {
+  id: string
+  filename: string
+  fileSize: number
+  createdAt: number
+  serverVersion: string
+  datePretty: string
+}
+
+/** One line of the server's log, as the daily log files and the live log send it. */
+export interface LogLine {
+  timestamp: string
+  source: string
+  message: string
+  levelName: string
+  level: number
+}
+
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body })
 
@@ -153,6 +172,25 @@ export const admin = {
   directories: (path?: string) =>
     get<{ posix: boolean; directories: { path: string; dirname: string }[] }>(`/api/filesystem${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 
+  backups: () => get<{ backups: Backup[]; backupLocation: string; backupPathEnvSet: boolean }>('/api/backups'),
+  /** Makes a backup now; returns the new list. */
+  createBackup: () => post<{ backups: Backup[] }>('/api/backups').then((r) => r.backups),
+  deleteBackup: (id: string) => del<{ backups: Backup[] }>(`/api/backups/${id}`).then((r) => r.backups),
+  /** Replaces the server's database and covers with the backup's. Every client then reloads. */
+  applyBackup: (id: string) => get<unknown>(`/api/backups/${id}/apply`),
+  uploadBackup: async (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    const res = await authFetch('/api/backups/upload', { method: 'POST', body })
+    if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText)
+    return ((await res.json()) as { backups: Backup[] }).backups
+  },
+  downloadBackup: (b: Backup) => saveDownload(`/api/backups/${b.id}/download`, b.filename),
+  updateBackupPath: (path: string) => patch<unknown>('/api/backups/path', { path }),
+
+  /** The last 5000 lines of today's log. */
+  todaysLog: () => get<{ currentDailyLogs: LogLine[] }>('/api/logger-data').then((r) => r.currentDailyLogs),
+
   tasks: () => get<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
 
   /** The full settings come with /api/authorize. */
@@ -161,6 +199,18 @@ export const admin = {
   updateSortingPrefixes: (sortingPrefixes: string[]) =>
     patch<{ serverSettings: ServerSettings }>('/api/sorting-prefixes', { sortingPrefixes }).then((r) => r.serverSettings),
   validateCron: (expression: string) => post<unknown>('/api/validate-cron', { expression })
+}
+
+/** Fetches a file with the account's token and hands it to the browser to save. */
+async function saveDownload(path: string, filename: string) {
+  const res = await authFetch(path)
+  if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText)
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /** What each account type starts with, as the server sets it. */

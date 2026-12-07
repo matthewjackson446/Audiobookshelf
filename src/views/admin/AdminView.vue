@@ -11,7 +11,9 @@ const auth = useAuth()
 const sections = [
   { name: 'admin-users', label: 'Users' },
   { name: 'admin-libraries', label: 'Libraries' },
-  { name: 'admin-server', label: 'Server' }
+  { name: 'admin-server', label: 'Server' },
+  { name: 'admin-backups', label: 'Backups' },
+  { name: 'admin-logs', label: 'Logs' }
 ]
 const reachable = computed(() => online.value && !auth.offline)
 </script>
@@ -23,7 +25,7 @@ const reachable = computed(() => online.value && !auth.offline)
         <RouterLink to="/you" class="icon-btn -ml-2 h-8 w-8 md:hidden" aria-label="Back to You"><Icon name="chevronLeft" class="h-5 w-5" /></RouterLink>
         Administration
       </h1>
-      <p class="text-sm text-ink-500">Users, libraries and server settings<template v-if="auth.serverVersion"> · server v{{ auth.serverVersion }}</template></p>
+      <p class="text-sm text-ink-500">Users, libraries, settings, backups and logs<template v-if="auth.serverVersion"> · server v{{ auth.serverVersion }}</template></p>
     </header>
     <nav class="no-scrollbar flex gap-2 overflow-x-auto" aria-label="Administration">
       <RouterLink v-for="s in sections" :key="s.name" :to="{ name: s.name }" class="chip" :class="{ 'chip-on': route.name === s.name }">{{ s.label }}</RouterLink>

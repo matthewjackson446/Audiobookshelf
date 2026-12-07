@@ -30,7 +30,9 @@ export const router = createRouter({
         { path: '', redirect: { name: 'admin-users' } },
         { path: 'users', name: 'admin-users', component: () => import('./views/admin/UsersView.vue') },
         { path: 'libraries', name: 'admin-libraries', component: () => import('./views/admin/LibrariesView.vue') },
-        { path: 'server', name: 'admin-server', component: () => import('./views/admin/ServerView.vue') }
+        { path: 'server', name: 'admin-server', component: () => import('./views/admin/ServerView.vue') },
+        { path: 'backups', name: 'admin-backups', component: () => import('./views/admin/BackupsView.vue') },
+        { path: 'logs', name: 'admin-logs', component: () => import('./views/admin/LogsView.vue') }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }
