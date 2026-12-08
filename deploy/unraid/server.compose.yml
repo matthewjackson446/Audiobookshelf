@@ -23,4 +23,4 @@ services:
       - ${LIBRARY_PATH:?set LIBRARY_PATH}:${LIBRARY_MOUNT:-/audiobooks}:${LIBRARY_MODE:-ro}
     labels:
       net.unraid.docker.webui: http://[IP]:[PORT:${SERVER_PORT:-13380}]/
-      net.unraid.docker.icon: https://raw.githubusercontent.com/advplyr/audiobookshelf/master/client/static/icon.svg
+      net.unraid.docker.icon: ${SHELF_ICON:-https://raw.githubusercontent.com/advplyr/audiobookshelf/master/client/static/icon.svg}

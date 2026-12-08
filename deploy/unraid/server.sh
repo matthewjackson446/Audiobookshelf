@@ -31,6 +31,10 @@ TZ="${TZ:-UTC}"
 if [ -z "${SHELF_RELEASES_REPO+x}" ]; then
   SHELF_RELEASES_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
 fi
+# Unraid's Docker page shows this icon: the Shelf icon from that repo's main branch, unless set.
+if [ -z "${SHELF_ICON:-}" ] && [ -n "$SHELF_RELEASES_REPO" ]; then
+  SHELF_ICON="https://raw.githubusercontent.com/$SHELF_RELEASES_REPO/main/public/pwa-512x512.png"
+fi
 SSH_OPTS=(-o BatchMode=yes)
 [ -n "${SHELF_KEY:-}" ] && SSH_OPTS+=(-i "$SHELF_KEY")
 ssh_t() { ssh "${SSH_OPTS[@]}" "$SHELF_HOST" "$@"; }
@@ -49,7 +53,7 @@ git archive --format=tar HEAD package.json package-lock.json index.html vite.con
 ssh_t "cat > '$APP/docker-compose.yml'" < "$HERE/server.compose.yml"
 ssh_t "printf '%s\n' 'SERVER_NAME=$SERVER_NAME' 'SERVER_SRC=$SRC' 'SERVER_VERSION=$SHA' 'SERVER_PORT=$SERVER_PORT' \
   'TZ=$TZ' 'LIBRARY_PATH=$LIBRARY_PATH' 'LIBRARY_MOUNT=$LIBRARY_MOUNT' 'LIBRARY_MODE=$LIBRARY_MODE' \
-  'SHELF_RELEASES_REPO=$SHELF_RELEASES_REPO' > '$APP/.env'"
+  'SHELF_RELEASES_REPO=$SHELF_RELEASES_REPO' 'SHELF_ICON=${SHELF_ICON:-}' > '$APP/.env'"
 
 echo "Building and starting"
 ssh_t "cd '$APP' && docker compose up -d --build --remove-orphans && docker compose ps"
