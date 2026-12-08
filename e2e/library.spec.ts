@@ -16,8 +16,9 @@ test('home shows the library shelves', async ({ page }) => {
 test('series page lists books in reading order', async ({ page }) => {
   await page.goto(`/library/${abs.bookLibraryId}/series`)
   await page.getByRole('link', { name: /The Lantern Cycle/ }).first().click()
-  const titles = page.locator('main').getByText(/The (First|Second) Lantern/)
-  await expect(titles.first()).toHaveText(/First/)
+  // The book cards, not the Start/Continue button, which names whichever book is next.
+  const titles = page.locator('main').getByRole('link', { name: /^The (First|Second) Lantern/ })
+  await expect(titles.first()).toHaveAccessibleName(/^The First Lantern/)
   await expect(page.getByRole('button', { name: /Start|Continue/ })).toBeVisible()
 })
 
