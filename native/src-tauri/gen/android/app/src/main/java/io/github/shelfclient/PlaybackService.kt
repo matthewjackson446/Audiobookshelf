@@ -37,10 +37,17 @@ class PlaybackService : Service() {
     private const val NOTIFICATION = 1
     private const val BACK = "skip_back"
     private const val FORWARD = "skip_forward"
+    /** How long an interruption (a call, a notification sound) may last before Shelf stops holding on. */
+    private const val INTERRUPTION_MS = 10 * 60 * 1000L
     private var state: MediaArgs? = null
     private var instance: PlaybackService? = null
 
-    val isPlaying: Boolean get() = state?.playing == true
+    /**
+     * Playing, or paused by a call or notification sound. While interrupted, the app must stay in the foreground:
+     * otherwise Android freezes it (Samsung phones at once on the lock screen) and the WebView never hears that the
+     * audio is free again, so it never resumes.
+     */
+    val isPlaying: Boolean get() = state?.let { it.playing || it.interrupted } == true
 
     fun update(context: Context, next: MediaArgs) {
       state = next
@@ -48,7 +55,7 @@ class PlaybackService : Service() {
       when {
         next.title == null -> context.stopService(Intent(context, PlaybackService::class.java))
         running != null -> running.refresh()
-        next.playing -> ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
+        next.playing || next.interrupted -> ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
       }
     }
   }
@@ -57,6 +64,10 @@ class PlaybackService : Service() {
   private val main = Handler(Looper.getMainLooper())
   private var coverUrl: String? = null
   private var cover: Bitmap? = null
+  private val giveUp = Runnable {
+    state?.interrupted = false
+    refresh()
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -115,6 +126,7 @@ class PlaybackService : Service() {
   }
 
   override fun onDestroy() {
+    main.removeCallbacks(giveUp)
     session.isActive = false
     session.release()
     instance = null
@@ -124,6 +136,9 @@ class PlaybackService : Service() {
   fun refresh() {
     val s = state ?: return stopSelf()
     if (s.cover != coverUrl) loadCover(s.cover)
+    val holding = s.playing || s.interrupted
+    main.removeCallbacks(giveUp)
+    if (!s.playing && s.interrupted) main.postDelayed(giveUp, INTERRUPTION_MS)
 
     session.setMetadata(
       MediaMetadataCompat.Builder()
@@ -159,7 +174,7 @@ class PlaybackService : Service() {
       .setContentIntent(openApp())
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOnlyAlertOnce(true)
-      .setOngoing(s.playing)
+      .setOngoing(holding)
       .addAction(R.drawable.ic_skip_back, "Skip back", action("back"))
       .addAction(
         if (s.playing) R.drawable.ic_pause else R.drawable.ic_play,
@@ -170,7 +185,7 @@ class PlaybackService : Service() {
       .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
       .build()
 
-    if (s.playing) {
+    if (holding) {
       ServiceCompat.startForeground(
         this, NOTIFICATION, notification,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0

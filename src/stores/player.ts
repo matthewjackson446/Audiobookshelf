@@ -42,6 +42,12 @@ export const usePlayer = defineStore('player', () => {
 
   const session = shallowRef<PlaybackSession | null>(null)
   const playing = ref(false)
+  /**
+   * Paused by the phone (a call or a notification sound took the audio) rather than by Shelf. The system plays it
+   * again when the interruption ends, so the Android app keeps itself running meanwhile.
+   */
+  const interrupted = ref(false)
+  let pausedByShelf = false
   const loading = ref(false)
   const currentTime = ref(0)
   const rate = ref(Number(localStorage.getItem(RATE_KEY)) || 1)
@@ -63,6 +69,11 @@ export const usePlayer = defineStore('player', () => {
   const sleepRemaining = ref(0)
 
   const audio = new Audio()
+  /** Every pause Shelf makes goes through here, so a pause that didn't is known to be an interruption. */
+  function pauseAudio() {
+    if (!audio.paused) pausedByShelf = true
+    audio.pause()
+  }
   audio.preload = 'auto'
   function applyVolume() {
     audio.volume = Math.min(1, Math.max(0, volume.value * fade))
@@ -210,7 +221,7 @@ export const usePlayer = defineStore('player', () => {
   function toggle() {
     if (!session.value) return
     if (audio.paused) audio.play().catch(() => {})
-    else audio.pause()
+    else pauseAudio()
   }
 
   function seek(time: number) {
@@ -271,7 +282,7 @@ export const usePlayer = defineStore('player', () => {
     applyVolume()
     if (remaining <= 0.5) {
       sleep.value = null
-      audio.pause()
+      pauseAudio()
       fade = 1
       applyVolume()
     }
@@ -382,7 +393,7 @@ export const usePlayer = defineStore('player', () => {
     fade = 1
     applyVolume()
     expanded.value = false
-    audio.pause()
+    pauseAudio()
     hls?.destroy()
     hls = null
     audio.removeAttribute('src')
@@ -446,10 +457,13 @@ export const usePlayer = defineStore('player', () => {
   })
   audio.addEventListener('play', () => {
     playing.value = true
+    interrupted.value = false
     startTick()
   })
   audio.addEventListener('pause', () => {
     playing.value = false
+    interrupted.value = !pausedByShelf && !audio.ended && !!session.value
+    pausedByShelf = false
     clearInterval(tick)
     sync(true)
   })
@@ -490,7 +504,7 @@ export const usePlayer = defineStore('player', () => {
     })
     const ms = navigator.mediaSession
     ms.setActionHandler('play', () => audio.play())
-    ms.setActionHandler('pause', () => audio.pause())
+    ms.setActionHandler('pause', pauseAudio)
     ms.setActionHandler('seekbackward', skipBack)
     ms.setActionHandler('seekforward', skipForward)
     ms.setActionHandler('previoustrack', skipBack)
@@ -501,6 +515,7 @@ export const usePlayer = defineStore('player', () => {
   return {
     session,
     playing,
+    interrupted,
     loading,
     currentTime,
     duration,

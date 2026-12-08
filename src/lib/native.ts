@@ -183,6 +183,7 @@ export function installNativeHooks() {
         author: s?.displayAuthor ?? null,
         cover: cover ? new URL(cover, location.href).href : null,
         playing: player.playing,
+        interrupted: player.interrupted,
         position,
         duration: player.duration,
         rate: player.rate

@@ -218,6 +218,9 @@ pub(crate) struct MediaState {
     pub author: Option<String>,
     pub cover: Option<String>,
     pub playing: bool,
+    /// Paused by a call or notification sound, not by the listener: Android keeps the app running until it resumes.
+    #[serde(default)]
+    pub interrupted: bool,
     pub position: f64,
     pub duration: f64,
     pub rate: f64,
