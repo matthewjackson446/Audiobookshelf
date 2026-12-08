@@ -25,14 +25,18 @@ object ServerApi {
     edit.apply()
   }
 
-  fun api(context: Context, method: String, url: String, body: JSONObject?): JSONObject? {
+  fun api(context: Context, method: String, url: String, body: JSONObject?): JSONObject? =
+    text(context, method, url, body).takeIf { it.trim().startsWith("{") }?.let { JSONObject(it) }
+
+  /** The answer as text: for the few calls that answer with a list rather than an object. */
+  fun text(context: Context, method: String, url: String, body: JSONObject?): String {
     var res = send(method, url, body, token(context))
     if (res.first == 401) {
       val fresh = refreshToken(context) ?: throw IOException("Signed out")
       res = send(method, url, body, fresh)
     }
     if (res.first !in 200..299) throw IOException("HTTP ${res.first}")
-    return res.second.takeIf { it.trim().startsWith("{") }?.let { JSONObject(it) }
+    return res.second
   }
 
   private fun send(method: String, url: String, body: JSONObject?, token: String?): Pair<Int, String> {

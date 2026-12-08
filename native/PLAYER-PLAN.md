@@ -123,6 +123,20 @@ What this makes possible:
      "unknown sources" is turned on in Android Auto's developer settings. That works for you, but other people
      would have to do the same.
 
+   Built (designed in Shelf.pen, "Android Auto · …"); not committed. `PlaybackService` is now a
+   `MediaLibraryService`, and `ShelfLibrary` holds the browse tree and the car's buttons:
+   - Tabs: Continue (a grid, with progress), Downloads, and Library. Library lists each library's Recently added,
+     Series, Authors, Discover and Collections; a podcast library lists its shows, then their episodes.
+   - Search from the car's search button and "play … on Shelf" by voice. Both search every library.
+   - Buttons: skip back and forward beside play/pause, then speed (cycles 1× to 2× and 0.8×), sleep timer (15, 30
+     or 60 minutes, end of chapter, off) and bookmark (books only).
+   - Signed out, or the server out of reach: a line saying so, and Downloads still play.
+   - Tested on an Android Automotive emulator against the e2e server: browsing, playing books and episodes, speed,
+     sleep, bookmark (saved on the server) and search. Not tested: voice play (the emulator has no Assistant), Auto
+     on a phone in a real car, and covers (the e2e books have none).
+   - Fixed on the way: starting a podcast episode from the native side used the wrong server address, so resuming
+     an episode with the app closed failed too.
+
 ## Order and size
 
 | Step | Size | Release |
