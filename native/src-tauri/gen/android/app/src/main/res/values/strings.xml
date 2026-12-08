@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">"Shelf"</string>
     <string name="main_activity_title">"Shelf"</string>
+    <string name="widget_description">"What's playing, with play/pause and the skip buttons"</string>
 </resources>

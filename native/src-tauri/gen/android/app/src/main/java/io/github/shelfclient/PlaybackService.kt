@@ -125,6 +125,7 @@ class PlaybackService : MediaSessionService() {
     }
     session = null
     instance = null
+    ShelfWidget.update(this) // nothing is loaded any more: the widget offers the last book
     super.onDestroy()
   }
 }

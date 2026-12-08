@@ -109,6 +109,10 @@ What this makes possible:
 8. **Volume boost, natively:** Android's `LoudnessEnhancer`, if stage 1's Web Audio version had problems.
 9. **Home screen widget.** Cover, title, play/pause and the two skips, updated from the native player. It works
    when the app is closed.
+   Built (designed in Shelf.pen, "Android · Widgets"): 4×1 by default, 4×2 when made taller, and "Continue
+   listening" with the last book when nothing is loaded. Tested on the emulator, including starting a book from the
+   widget with the app closed; not committed. Covers are fetched with the saved token, which the e2e books (no
+   covers) couldn't test.
 10. **Android Auto.**
    - A `MediaLibraryService` gives the car a browse tree: Continue Listening, Downloads, then each library's
      recent books and series.

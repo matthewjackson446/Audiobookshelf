@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shelf's widget card (Shelf.pen, "Android · Widgets"): the app's surface colour, nearly opaque. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <solid android:color="#F21D1D21" />
+  <corners android:radius="24dp" />
+</shape>

@@ -444,6 +444,7 @@ class ShelfPlayer(private val context: Context) {
 
   fun report() {
     ShelfPlugin.page("nativeState(${state()})")
+    ShelfWidget.update(context)
   }
 
   // ---- Sync, close and the saved state ----
