@@ -33,6 +33,10 @@ class MediaArgs {
   var position: Double = 0.0
   var duration: Double = 0.0
   var rate: Double = 1.0
+  var chapter: String? = null
+  var chapterStart: Double = 0.0
+  var chapterEnd: Double = 0.0
+  var shake: Boolean = false
 }
 
 @InvokeArg

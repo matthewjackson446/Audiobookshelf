@@ -224,6 +224,16 @@ pub(crate) struct MediaState {
     pub position: f64,
     pub duration: f64,
     pub rate: f64,
+    /// The current chapter: the lock screen shows its name and seeks within it. Absent for books without chapters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<String>,
+    #[serde(default)]
+    pub chapter_start: f64,
+    #[serde(default)]
+    pub chapter_end: f64,
+    /// The sleep timer is in its last minute and shake-to-extend is on: the phone listens for a shake.
+    #[serde(default)]
+    pub shake: bool,
 }
 
 #[tauri::command]

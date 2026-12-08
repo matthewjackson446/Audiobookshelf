@@ -2,6 +2,7 @@ import { reactive, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
 import { useDownloads } from '@/stores/downloads'
 import { usePlayer } from '@/stores/player'
+import { useSettings } from '@/stores/settings'
 
 // Hooks for the Windows and Android apps (native/, a Tauri shell around this site). In a browser nothing here does
 // anything. The app drives the page through window.shelfDesktop (tray menu, mini player, Android's media
@@ -115,10 +116,13 @@ const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000
 export function installNativeHooks() {
   if (!isNative) return
   const player = usePlayer()
+  const { settings } = useSettings()
   ;(window as unknown as { shelfDesktop: unknown }).shelfDesktop = {
     toggle: () => player.session && player.toggle(),
     play: () => player.session && !player.playing && player.toggle(),
     pause: () => player.session && player.playing && player.toggle(),
+    unplugged: () => player.session && player.unplugged(),
+    extendSleep: () => player.extendSleep(),
     skip: (direction: number) => player.session && (direction < 0 ? player.skipBack() : player.skipForward()),
     seek: (time: number) => player.session && player.seek(time),
     setMini: (on: boolean) => (mini.value = on),
@@ -186,7 +190,11 @@ export function installNativeHooks() {
         interrupted: player.interrupted,
         position,
         duration: player.duration,
-        rate: player.rate
+        rate: player.rate,
+        chapter: player.currentChapter?.title || null,
+        chapterStart: player.currentChapter?.start ?? 0,
+        chapterEnd: player.currentChapter?.end ?? 0,
+        shake: settings.shakeToExtend && player.sleepEnding && player.playing
       }
     }
     let sent = { at: 0, time: 0 }

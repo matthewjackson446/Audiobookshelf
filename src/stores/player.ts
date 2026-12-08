@@ -14,6 +14,18 @@ import { useSettings } from './settings'
 const RATE_KEY = 'shelf.playbackRate'
 const VOLUME_KEY = 'shelf.volume'
 const MUTED_KEY = 'shelf.muted'
+const PAUSED_KEY = 'shelf.pausedAt'
+const BOOST_KEY = 'shelf.boost'
+/** Volume boost levels: off, +50%, +100%. */
+export const BOOSTS = [1, 1.5, 2] as const
+
+/** Seconds to go back when resuming after a pause this many seconds long, as audiobook players do. */
+export function resumeRewind(pausedFor: number) {
+  if (pausedFor < 10) return 0
+  if (pausedFor < 5 * 60) return 3
+  if (pausedFor < 60 * 60) return 10
+  return 30
+}
 
 /** False on iPhone and iPad, where audio volume follows the hardware buttons and can't be set by the page. */
 export const volumeAdjustable = (() => {
@@ -67,6 +79,8 @@ export const usePlayer = defineStore('player', () => {
   // Sleep timer: minutes left (counted only while playing), or the end of the chapter it was set in.
   const sleep = ref<{ kind: 'time'; left: number } | { kind: 'chapter'; at: number } | null>(null)
   const sleepRemaining = ref(0)
+  /** The length the sleep timer was set to, in seconds, so a shake can start it again. */
+  let sleepLength = 0
 
   const audio = new Audio()
   /** Every pause Shelf makes goes through here, so a pause that didn't is known to be an interruption. */
@@ -74,12 +88,74 @@ export const usePlayer = defineStore('player', () => {
     if (!audio.paused) pausedByShelf = true
     audio.pause()
   }
+  /** Set when headphones are unplugged during an interruption: the system's own resume is undone. */
+  let stayPaused = false
+  /** Every play Shelf starts goes through here, so a play that didn't is the system resuming. */
+  function playAudio() {
+    stayPaused = false
+    if (boostGraph?.ctx.state === 'suspended') void boostGraph.ctx.resume()
+    return audio.play().catch(() => {})
+  }
+  /** Headphones unplugged: pause, as players do, rather than carry on through the phone's speaker. */
+  function unplugged() {
+    if (!audio.paused) pauseAudio()
+    else if (interrupted.value) {
+      interrupted.value = false
+      stayPaused = true
+    }
+  }
   audio.preload = 'auto'
   function applyVolume() {
     audio.volume = Math.min(1, Math.max(0, volume.value * fade))
     audio.muted = muted.value
   }
   applyVolume()
+
+  // Volume boost, per book: the audio goes through Web Audio with a gain and a limiter, so loud parts don't clip.
+  // The graph is only built once a boost is first chosen; after that the audio always goes through it.
+  const boost = ref(1)
+  let boostGraph: { ctx: AudioContext; gain: GainNode } | null = null
+  const boosts = (): Record<string, number> => {
+    try {
+      return JSON.parse(localStorage.getItem(BOOST_KEY) ?? '{}')
+    } catch {
+      return {}
+    }
+  }
+  function applyBoost() {
+    if (boost.value === 1 && !boostGraph) return
+    if (!boostGraph) {
+      try {
+        const ctx = new AudioContext()
+        const gain = ctx.createGain()
+        const limiter = ctx.createDynamicsCompressor()
+        limiter.threshold.value = -2
+        limiter.knee.value = 0
+        limiter.ratio.value = 20
+        limiter.attack.value = 0.003
+        limiter.release.value = 0.25
+        ctx.createMediaElementSource(audio).connect(gain).connect(limiter).connect(ctx.destination)
+        boostGraph = { ctx, gain }
+      } catch (e) {
+        console.warn('Volume boost is not available', e)
+        boost.value = 1
+        return
+      }
+    }
+    boostGraph.gain.gain.value = boost.value
+    if (boostGraph.ctx.state === 'suspended' && !audio.paused) void boostGraph.ctx.resume()
+  }
+  function setBoost(level: number) {
+    const s = session.value
+    if (!s) return
+    boost.value = level
+    const all = boosts()
+    if (level === 1) delete all[s.libraryItemId]
+    else all[s.libraryItemId] = level
+    localStorage.setItem(BOOST_KEY, JSON.stringify(all))
+    applyBoost()
+  }
+
   let hls: Hls | null = null
   let trackIndex = 0
   let isHls = false
@@ -97,6 +173,23 @@ export const usePlayer = defineStore('player', () => {
   const currentChapter = computed(() => chapters.value.find((c) => currentTime.value >= c.start && currentTime.value < c.end) ?? null)
   const isLocalSession = computed(() => !!session.value?.id.startsWith(LOCAL_PREFIX))
   const track = () => session.value?.audioTracks[trackIndex]
+  const sessionKey = () => (session.value ? `${session.value.libraryItemId}:${session.value.episodeId ?? ''}` : '')
+
+  /** Where to resume from after a pause: a little earlier, but not before the start of the chapter. */
+  function rewound(time: number) {
+    let paused: { key: string; at: number } | null = null
+    try {
+      paused = JSON.parse(localStorage.getItem(PAUSED_KEY) ?? 'null')
+    } catch {
+      /* ignore */
+    }
+    if (!settings.rewindOnResume || !paused || paused.key !== sessionKey()) return time
+    localStorage.removeItem(PAUSED_KEY)
+    const back = resumeRewind((Date.now() - paused.at) / 1000)
+    if (!back) return time
+    const chapterStart = chapters.value.find((c) => time >= c.start && time < c.end)?.start ?? 0
+    return Math.max(time - back, Math.min(chapterStart, time), 0)
+  }
 
   function bookTime() {
     if (!session.value) return 0
@@ -122,7 +215,7 @@ export const usePlayer = defineStore('player', () => {
     pendingSeek = Math.max(0, time - s.audioTracks[trackIndex].startOffset)
     audio.src = await trackSrc(trackIndex)
     audio.load()
-    if (autoplay) audio.play().catch(() => {})
+    if (autoplay) playAudio()
   }
 
   // hls.js is only needed for transcoded sessions, so it is loaded on demand.
@@ -132,7 +225,7 @@ export const usePlayer = defineStore('player', () => {
     if (!Hls.isSupported()) {
       audio.src = url
       pendingSeek = time
-      if (autoplay) audio.play().catch(() => {})
+      if (autoplay) playAudio()
       return
     }
     hls = new Hls({
@@ -144,7 +237,7 @@ export const usePlayer = defineStore('player', () => {
     hls.attachMedia(audio)
     hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource(url))
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
-      if (autoplay) audio.play().catch(() => {})
+      if (autoplay) playAudio()
     })
   }
 
@@ -192,7 +285,9 @@ export const usePlayer = defineStore('player', () => {
       fromDownload.value = !!download
       // A download is always played directly; otherwise follow the server's choice.
       isHls = !download && s.playMethod !== PLAY_METHOD_DIRECT
-      const start = startAt ?? s.currentTime
+      boost.value = boosts()[itemId] ?? 1
+      applyBoost()
+      const start = startAt ?? rewound(s.currentTime)
       currentTime.value = start
       lastSyncTime = 0
       listenedSinceSync = 0
@@ -220,8 +315,17 @@ export const usePlayer = defineStore('player', () => {
 
   function toggle() {
     if (!session.value) return
-    if (audio.paused) audio.play().catch(() => {})
+    if (audio.paused) resume()
     else pauseAudio()
+  }
+
+  /** Play again after a pause, starting a little earlier if it was a long one. */
+  function resume() {
+    if (!session.value) return
+    const now = bookTime()
+    const from = rewound(now)
+    if (from !== now) seek(from)
+    playAudio()
   }
 
   function seek(time: number) {
@@ -267,7 +371,20 @@ export const usePlayer = defineStore('player', () => {
     else if (minutes === 'chapter') {
       const ch = currentChapter.value
       sleep.value = ch ? { kind: 'chapter', at: ch.end } : null
-    } else sleep.value = { kind: 'time', left: minutes * 60 }
+    } else {
+      sleepLength = minutes * 60
+      sleep.value = { kind: 'time', left: sleepLength }
+    }
+    checkSleep()
+  }
+
+  /** The sleep timer is in its last minute (shown, and on Android the phone listens for a shake). */
+  const sleepEnding = computed(() => !!sleep.value && sleepRemaining.value <= 60)
+
+  /** A shake near the end: the timer starts again at its length, or 10 minutes for "end of chapter". */
+  function extendSleep() {
+    if (!sleep.value) return
+    sleep.value = { kind: 'time', left: sleep.value.kind === 'time' && sleepLength ? sleepLength : 10 * 60 }
     checkSleep()
   }
 
@@ -456,11 +573,17 @@ export const usePlayer = defineStore('player', () => {
     }
   })
   audio.addEventListener('play', () => {
+    if (stayPaused) {
+      stayPaused = false
+      pauseAudio()
+      return
+    }
     playing.value = true
     interrupted.value = false
     startTick()
   })
   audio.addEventListener('pause', () => {
+    if (session.value && !audio.ended) localStorage.setItem(PAUSED_KEY, JSON.stringify({ key: sessionKey(), at: Date.now() }))
     playing.value = false
     interrupted.value = !pausedByShelf && !audio.ended && !!session.value
     pausedByShelf = false
@@ -479,7 +602,7 @@ export const usePlayer = defineStore('player', () => {
       trackIndex++
       pendingSeek = 0
       audio.src = await trackSrc(trackIndex)
-      audio.play().catch(() => {})
+      playAudio()
     } else {
       finished()
     }
@@ -503,7 +626,7 @@ export const usePlayer = defineStore('player', () => {
       artwork: cover ? [{ src: cover, sizes: '512x512' }] : []
     })
     const ms = navigator.mediaSession
-    ms.setActionHandler('play', () => audio.play())
+    ms.setActionHandler('play', resume)
     ms.setActionHandler('pause', pauseAudio)
     ms.setActionHandler('seekbackward', skipBack)
     ms.setActionHandler('seekforward', skipForward)
@@ -516,6 +639,7 @@ export const usePlayer = defineStore('player', () => {
     session,
     playing,
     interrupted,
+    unplugged,
     loading,
     currentTime,
     duration,
@@ -531,6 +655,10 @@ export const usePlayer = defineStore('player', () => {
     currentChapter,
     sleep,
     sleepRemaining,
+    sleepEnding,
+    extendSleep,
+    boost,
+    setBoost,
     resumeItem,
     play,
     playEntry,

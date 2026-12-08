@@ -5,7 +5,7 @@ import { abs } from '@/api/abs'
 import Icon from '@/components/Icon.vue'
 import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
-import { app, appDownloads, changeServer, checkForUpdate, installUpdate } from '@/lib/native'
+import { app, appDownloads, changeServer, checkForUpdate, installUpdate, isAndroid } from '@/lib/native'
 import { online } from '@/lib/network'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
@@ -196,6 +196,20 @@ async function logout() {
             <option value="play">Play the next book</option>
             <option value="off">Do nothing</option>
           </select>
+        </label>
+        <label class="setting">
+          <span>
+            Go back a little when resuming
+            <small class="block text-ink-500">3 seconds after a short pause, up to 30 after an hour or more. Never before the start of the chapter.</small>
+          </span>
+          <input v-model="settings.rewindOnResume" type="checkbox" class="h-5 w-5 accent-accent" data-testid="rewind-on-resume" />
+        </label>
+        <label v-if="isAndroid" class="setting">
+          <span>
+            Shake to extend the sleep timer
+            <small class="block text-ink-500">In its last minute, shake your phone to start the timer again.</small>
+          </span>
+          <input v-model="settings.shakeToExtend" type="checkbox" class="h-5 w-5 accent-accent" />
         </label>
       </div>
     </section>
