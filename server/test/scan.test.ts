@@ -114,6 +114,9 @@ describe('scanner, watcher and scan crons', () => {
     expect((await api('POST', '/api/watcher/update', { libraryId, path: '/x' })).status).toBe(400)
     expect((await api('POST', '/api/watcher/update', { libraryId, path: '/x', type: 'rename' })).status).toBe(400)
     expect((await api('POST', '/api/watcher/update', { libraryId, path: '/x', type: 'nope' })).status).toBe(400)
+    // Clear the book the last test marked missing: Linux reuses its folder's inode for the folder made below, and
+    // the scanner (as upstream) takes a known inode as a moved item, so the new book would be the old one moved.
+    expect((await api('DELETE', `/api/libraries/${libraryId}/issues`)).status).toBe(200)
     // Stop watching, so only the reported change can find the book.
     await api('PATCH', `/api/libraries/${libraryId}`, { settings: { disableWatcher: true } })
     expect(s.ctx.watcher.isWatching(libraryId)).toBe(false)
