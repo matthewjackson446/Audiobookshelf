@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type Hls from 'hls.js'
-import { abs } from '@/api/abs'
+import { abs, deviceId } from '@/api/abs'
 import { isNetworkError } from '@/api/client'
 import type { LibraryItem, PlaybackSession } from '@/api/types'
 import { hasAudio } from '@/lib/media'
+import { nativeAudio, nativeReady, playerCommand, type NativeState } from '@/lib/nativeBridge'
 import { useAuth } from './auth'
 import { useDownloads, type Download } from './downloads'
 import { usePendingProgress } from './pendingProgress'
@@ -44,6 +45,9 @@ const LOCAL_PREFIX = 'local:'
  * Downloaded items play from Cache Storage. When the server can't be reached they get a
  * local session, and their progress is saved for upload later.
  * Progress is synced like the official client: first after 20 s of listening, then every 10 s.
+ *
+ * In the Android app the app's own player (ShelfPlayer.kt) plays instead, and owns the session, the sync and the sleep
+ * timer: this store sends it commands and mirrors what it reports (applyNativeState), so the page can be closed.
  */
 export const usePlayer = defineStore('player', () => {
   const auth = useAuth()
@@ -98,6 +102,7 @@ export const usePlayer = defineStore('player', () => {
   }
   /** Headphones unplugged: pause, as players do, rather than carry on through the phone's speaker. */
   function unplugged() {
+    if (native()) return // the app's player pauses itself
     if (!audio.paused) pauseAudio()
     else if (interrupted.value) {
       interrupted.value = false
@@ -153,6 +158,7 @@ export const usePlayer = defineStore('player', () => {
     if (level === 1) delete all[s.libraryItemId]
     else all[s.libraryItemId] = level
     localStorage.setItem(BOOST_KEY, JSON.stringify(all))
+    if (native()) return void command('boost', { level })
     applyBoost()
   }
 
@@ -174,6 +180,12 @@ export const usePlayer = defineStore('player', () => {
   const isLocalSession = computed(() => !!session.value?.id.startsWith(LOCAL_PREFIX))
   const track = () => session.value?.audioTracks[trackIndex]
   const sessionKey = () => (session.value ? `${session.value.libraryItemId}:${session.value.episodeId ?? ''}` : '')
+  /** The app's own player is playing (Android). */
+  const native = () => nativeAudio.available
+  const command = (action: string, args?: Record<string, unknown>) =>
+    playerCommand(action, args).catch((e) => {
+      error.value = String(e)
+    })
 
   /** Where to resume from after a pause: a little earlier, but not before the start of the chapter. */
   function rewound(time: number) {
@@ -193,6 +205,7 @@ export const usePlayer = defineStore('player', () => {
 
   function bookTime() {
     if (!session.value) return 0
+    if (native()) return currentTime.value
     return isHls ? audio.currentTime : (track()?.startOffset ?? 0) + audio.currentTime
   }
 
@@ -272,11 +285,14 @@ export const usePlayer = defineStore('player', () => {
     error.value = null
     upNext.value = null
     queue.drop(itemId, episodeId)
+    const nativePlay = await nativeReady
     download = downloads.get(itemId, episodeId) ?? null
+    // The app's player plays only its own downloads; an older one in Cache Storage streams until it's moved over.
+    if (nativePlay && !download?.native) download = null
     try {
       let s: PlaybackSession
       try {
-        s = await abs.play(itemId, episodeId)
+        s = await abs.play(itemId, episodeId, nativePlay)
       } catch (e) {
         if (!download || !isNetworkError(e)) throw e
         s = localSession(download)
@@ -291,6 +307,23 @@ export const usePlayer = defineStore('player', () => {
       currentTime.value = start
       lastSyncTime = 0
       listenedSinceSync = 0
+      if (nativePlay) {
+        const cover = abs.coverUrl(s.libraryItem, 512)
+        await playerCommand('load', {
+          server: location.origin,
+          token: auth.token,
+          deviceId: deviceId(),
+          session: s,
+          download: download?.key ?? null,
+          cover: cover ? new URL(cover, location.href).href : null,
+          startAt: start,
+          play: true,
+          rate: rate.value,
+          boost: boost.value,
+          settings: nativeSettings()
+        })
+        return
+      }
       if (isHls) await loadHls(start, true)
       else await loadTrackAt(start, true)
       setMediaSession()
@@ -315,6 +348,7 @@ export const usePlayer = defineStore('player', () => {
 
   function toggle() {
     if (!session.value) return
+    if (native()) return void command(playing.value ? 'pause' : 'play')
     if (audio.paused) resume()
     else pauseAudio()
   }
@@ -322,6 +356,7 @@ export const usePlayer = defineStore('player', () => {
   /** Play again after a pause, starting a little earlier if it was a long one. */
   function resume() {
     if (!session.value) return
+    if (native()) return void command('play') // it goes back a little itself
     const now = bookTime()
     const from = rewound(now)
     if (from !== now) seek(from)
@@ -332,6 +367,7 @@ export const usePlayer = defineStore('player', () => {
     if (!session.value) return
     const t = Math.min(Math.max(0, time), duration.value - 0.5)
     currentTime.value = t
+    if (native()) return void command('seek', { time: t })
     if (isHls) {
       audio.currentTime = t
       return
@@ -367,6 +403,10 @@ export const usePlayer = defineStore('player', () => {
   }
 
   function setSleep(minutes: number | 'chapter' | null) {
+    if (native()) {
+      if (minutes !== null && minutes !== 'chapter') sleepLength = minutes * 60
+      return void command('sleep', minutes === 'chapter' ? { chapter: true } : { minutes })
+    }
     if (minutes === null) sleep.value = null
     else if (minutes === 'chapter') {
       const ch = currentChapter.value
@@ -384,6 +424,7 @@ export const usePlayer = defineStore('player', () => {
   /** A shake near the end: the timer starts again at its length, or 10 minutes for "end of chapter". */
   function extendSleep() {
     if (!sleep.value) return
+    if (native()) return void command('extendSleep')
     sleep.value = { kind: 'time', left: sleep.value.kind === 'time' && sleepLength ? sleepLength : 10 * 60 }
     checkSleep()
   }
@@ -465,6 +506,7 @@ export const usePlayer = defineStore('player', () => {
     rate.value = r
     audio.playbackRate = r
     localStorage.setItem(RATE_KEY, String(r))
+    if (native() && session.value) void command('rate', { rate: r })
   }
 
   function saveLocally(time: number, finished = false) {
@@ -475,7 +517,7 @@ export const usePlayer = defineStore('player', () => {
 
   function sync(force = false) {
     const s = session.value
-    if (!s) return
+    if (!s || native()) return // the app's player syncs
     const time = bookTime()
     if (!force && Math.abs(time - lastSyncTime) < 1) return
     const listened = Math.floor(listenedSinceSync)
@@ -505,6 +547,17 @@ export const usePlayer = defineStore('player', () => {
 
   async function stop() {
     const s = session.value
+    if (native()) {
+      // The app's player closes the session (and keeps its progress if the server can't be reached).
+      session.value = null
+      playing.value = false
+      sleep.value = null
+      expanded.value = false
+      fromDownload.value = false
+      download = null
+      if (s) await command('stop')
+      return
+    }
     clearInterval(tick)
     sleep.value = null
     fade = 1
@@ -556,6 +609,82 @@ export const usePlayer = defineStore('player', () => {
     const books = (await abs.seriesBooks(item.libraryId, series.id)).results
     const i = books.findIndex((b) => b.id === item.id)
     return books.slice(i + 1).find((b) => hasAudio(b) && !auth.progressFor(b.id)?.isFinished) ?? null
+  }
+
+  /** Settings the app's player uses itself (it saves them, for when it runs with the page closed). */
+  function nativeSettings() {
+    return {
+      skipBack: settings.skipBack,
+      skipForward: settings.skipForward,
+      rewindOnResume: settings.rewindOnResume,
+      shakeToExtend: settings.shakeToExtend,
+      skipSilence: settings.skipSilence
+    }
+  }
+
+  let nativeEnded = false
+  let adopting = false
+  /** What the app's player reports: a change, or every second while playing. */
+  function applyNativeState(st: NativeState) {
+    if (!native()) return
+    const s = session.value
+    if (!st.loaded) {
+      if (st.error && loading.value) error.value = st.error
+      // Stopped from the notification, or the app's player was shut down: nothing is playing any more.
+      if (s && !loading.value) {
+        session.value = null
+        playing.value = false
+        sleep.value = null
+        expanded.value = false
+      }
+      return
+    }
+    if (!s || s.id !== st.sessionId) {
+      // Playing something this page didn't start (resumed from headphones with the app closed): pick it up.
+      if (!loading.value) void adoptNative()
+      return
+    }
+    const wasPlaying = playing.value
+    playing.value = !!st.playing
+    if (wasPlaying && !playing.value) localStorage.setItem(PAUSED_KEY, JSON.stringify({ key: sessionKey(), at: Date.now() }))
+    currentTime.value = st.time ?? currentTime.value
+    loading.value = !!st.buffering && !!st.playing
+    error.value = st.error ?? null
+    if (st.rate && st.rate !== rate.value) {
+      rate.value = st.rate
+      localStorage.setItem(RATE_KEY, String(st.rate))
+    }
+    boost.value = st.boost ?? boost.value
+    interrupted.value = false
+    if (st.sleep == null) sleep.value = null
+    else {
+      sleep.value = st.sleepChapter ? { kind: 'chapter', at: currentChapter.value?.end ?? duration.value } : { kind: 'time', left: st.sleep }
+      sleepRemaining.value = Math.max(0, st.sleep)
+    }
+    if (st.ended && !nativeEnded) void finished()
+    nativeEnded = !!st.ended
+  }
+
+  /** Take over what the app's player has loaded: when the page opens while it plays, or it started on its own. */
+  async function adoptNative() {
+    if (adopting || !(await nativeReady)) return
+    adopting = true
+    try {
+      const r = await playerCommand<{ state: NativeState; session?: PlaybackSession }>('state')
+      const st = r.state
+      if (!st.loaded || !st.itemId || session.value?.id === st.sessionId) return
+      const d = downloads.get(st.itemId, st.episodeId)
+      const s = r.session ?? (d ? { ...localSession(d), id: st.sessionId! } : null)
+      if (!s) return
+      session.value = s
+      fromDownload.value = !!d?.native
+      nativeEnded = !!st.ended
+      applyNativeState(st)
+    } catch (e) {
+      console.warn('Could not read the app player', e)
+    } finally {
+      adopting = false
+    }
   }
 
   function playUpNext() {
@@ -659,6 +788,9 @@ export const usePlayer = defineStore('player', () => {
     extendSleep,
     boost,
     setBoost,
+    applyNativeState,
+    adoptNative,
+    nativeSettings,
     resumeItem,
     play,
     playEntry,

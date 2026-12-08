@@ -55,6 +55,20 @@ pub async fn check_update<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Updat
     Ok(result.version.map(|version| UpdateInfo { version, notes: result.notes }))
 }
 
+#[derive(Serialize)]
+struct NativeArgs {
+    action: String,
+    args: Option<serde_json::Value>,
+}
+
+/// Forward a player or download command to the Kotlin plugin, and its answer back.
+pub async fn forward<R: Runtime>(app: &AppHandle<R>, command: &str, action: String, args: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    native(app)
+        .run_mobile_plugin_async::<serde_json::Value>(command, NativeArgs { action, args })
+        .await
+        .map_err(|e| e.to_string())
+}
+
 pub async fn install_update<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     native(app).run_mobile_plugin_async::<serde_json::Value>("installUpdate", ()).await.map_err(|e| e.to_string())?;
     Ok(())

@@ -24,22 +24,6 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 @InvokeArg
-class MediaArgs {
-  var title: String? = null
-  var author: String? = null
-  var cover: String? = null
-  var playing: Boolean = false
-  var interrupted: Boolean = false
-  var position: Double = 0.0
-  var duration: Double = 0.0
-  var rate: Double = 1.0
-  var chapter: String? = null
-  var chapterStart: Double = 0.0
-  var chapterEnd: Double = 0.0
-  var shake: Boolean = false
-}
-
-@InvokeArg
 class CheckArgs {
   lateinit var url: String
   lateinit var current: String
@@ -70,11 +54,70 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     ShelfPlugin.webView = webView
   }
 
+  /** From pages before the app had its own player: they play in the WebView, which no longer gets a service. */
   @Command
-  fun mediaState(invoke: Invoke) {
-    val args = invoke.parseArgs(MediaArgs::class.java)
-    PlaybackService.update(activity.applicationContext, args)
-    invoke.resolve()
+  fun mediaState(invoke: Invoke) = invoke.resolve()
+
+  /** The page drives [ShelfPlayer]: everything runs on the main thread, where ExoPlayer lives. */
+  @Command
+  fun player(invoke: Invoke) {
+    val all = invoke.getArgs()
+    val action = all.getString("action")
+    val args = all.getJSObject("args") ?: JSObject()
+    activity.runOnUiThread {
+      try {
+        val p = PlaybackService.player(activity.applicationContext)
+        val result = JSObject()
+        when (action) {
+          "load" -> p.load(args)
+          "play" -> p.play()
+          "pause" -> p.pause()
+          "seek" -> p.seek(args.getDouble("time"))
+          "skip" -> p.skip(args.getDouble("seconds"))
+          "rate" -> p.setRate(args.getDouble("rate"))
+          "boost" -> p.setBoost(args.getDouble("level"))
+          "settings" -> p.settings(args)
+          "sleep" -> p.setSleep(if (args.has("minutes") && !args.isNull("minutes")) args.getDouble("minutes") else null, args.optBoolean("chapter"))
+          "extendSleep" -> p.extendSleep()
+          "stop" -> p.stop()
+          "token" -> p.setToken(args.getString("token"), args.optString("server").ifEmpty { null })
+          "state" -> {
+            result.put("state", p.state())
+            p.sessionJson()?.let { result.put("session", it) }
+          }
+          "takePending" -> result.put("pending", p.takePending())
+          else -> return@runOnUiThread invoke.reject("Unknown player action $action")
+        }
+        invoke.resolve(result)
+      } catch (e: Exception) {
+        invoke.reject(e.message ?: e.toString())
+      }
+    }
+  }
+
+  /** Audio downloads into the app's storage ([Downloader]). */
+  @Command
+  fun download(invoke: Invoke) {
+    val all = invoke.getArgs()
+    val action = all.getString("action")
+    val args = all.getJSObject("args") ?: JSObject()
+    val context = activity.applicationContext
+    try {
+      val result = JSObject()
+      when (action) {
+        "start" -> {
+          args.optString("token").takeIf { it.isNotEmpty() }?.let { ServerApi.setToken(context, it, args.optString("server").ifEmpty { null }) }
+          Downloader.start(context, args)
+        }
+        "cancel" -> Downloader.cancel(args.getString("key"))
+        "delete" -> Downloader.delete(context, args.getString("key"))
+        "list" -> result.put("keys", Downloader.list(context))
+        else -> return invoke.reject("Unknown download action $action")
+      }
+      invoke.resolve(result)
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: e.toString())
+    }
   }
 
   @Command

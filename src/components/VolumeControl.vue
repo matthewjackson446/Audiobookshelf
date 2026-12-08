@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePlayer, volumeAdjustable } from '@/stores/player'
+import { nativeAudio } from '@/lib/nativeBridge'
 import Icon from './Icon.vue'
 
 // Mute button and volume slider for the app itself. Scroll over it to adjust in 5% steps.
@@ -17,7 +18,7 @@ function onWheel(e: WheelEvent) {
 </script>
 
 <template>
-  <div v-if="volumeAdjustable" class="flex items-center gap-1.5" @wheel.prevent="onWheel">
+  <div v-if="volumeAdjustable && !nativeAudio.available" class="flex items-center gap-1.5" @wheel.prevent="onWheel">
     <button
       class="icon-btn h-8 w-8"
       :aria-label="player.muted ? 'Unmute' : 'Mute'"

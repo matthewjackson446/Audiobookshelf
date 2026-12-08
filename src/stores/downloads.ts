@@ -4,6 +4,8 @@ import { abs } from '@/api/abs'
 import { authFetch } from '@/api/client'
 import type { AudioTrack, Chapter, LibraryItem } from '@/api/types'
 import { pdfWorkerUrl } from '@/components/reader/pdfWorker'
+import { downloadCommand, nativeReady, type NativeDownloadEvent } from '@/lib/nativeBridge'
+import { useAuth } from './auth'
 
 const INDEX_KEY = 'shelf.downloads'
 const CACHE = 'shelf-downloads'
@@ -28,6 +30,8 @@ export interface Download {
   downloadedAt: number
   /** How many pieces each file was saved in (track index, 'ebook'), 1 when absent (see save()). */
   parts?: Record<string, number>
+  /** The audio is in the Android app's own storage (Downloader.kt), not Cache Storage. Only the cover is cached. */
+  native?: boolean
 }
 
 export const downloadKey = (itemId: string, episodeId?: string | null) => (episodeId ? `${itemId}:${episodeId}` : itemId)
@@ -104,6 +108,8 @@ export const useDownloads = defineStore('downloads', () => {
   const active = reactive<Record<string, { title: string; received: number; total: number; controller: AbortController }>>({})
   const errors = reactive<Record<string, string>>({})
   const usage = ref<{ used: number; quota: number } | null>(null)
+  /** Native downloads waiting for their last progress event: done, cancelled or an error. */
+  const nativeWaits: Record<string, (e: NativeDownloadEvent) => void> = {}
 
   const list = computed(() => Object.values(index).sort((a, b) => b.downloadedAt - a.downloadedAt))
   const has = (itemId: string, episodeId?: string | null) => !!index[downloadKey(itemId, episodeId)]
@@ -127,6 +133,7 @@ export const useDownloads = defineStore('downloads', () => {
     const controller = new AbortController()
     active[key] = { title: '', received: 0, total: 0, controller }
     const cache = await caches.open(CACHE)
+    if (await nativeReady) return downloadNative(key, itemId, episodeId ?? null, controller, cache)
     try {
       // Ask the browser not to clear downloads when space runs low (granted silently for installed apps).
       navigator.storage?.persist?.().catch(() => {})
@@ -174,6 +181,123 @@ export const useDownloads = defineStore('downloads', () => {
       if (!controller.signal.aborted) errors[key] = e instanceof Error ? e.message : String(e)
     } finally {
       delete active[key]
+      refreshUsage()
+    }
+  }
+
+  /**
+   * In the Android app the audio is saved by the app itself (Downloader.kt), so the player can play it with the page
+   * closed. The page still keeps the cover, and the list.
+   */
+  async function downloadNative(key: string, itemId: string, episodeId: string | null, controller: AbortController, cache: Cache) {
+    try {
+      const item = await abs.item(itemId)
+      const episode = episodeId ? item.media.episodes?.find((e) => e.id === episodeId) : null
+      const tracks: AudioTrack[] = episode ? (episode.audioTrack ? [episode.audioTrack] : []) : (item.media.tracks ?? [])
+      const meta = item.media.metadata
+      const title = episode?.title ?? meta.title
+      const author = episode ? meta.title : (meta.authorName ?? meta.authors?.map((a) => a.name).join(', ') ?? '')
+      active[key].title = title
+      if (!tracks.length) throw new Error('Nothing to download for this item.')
+      active[key].total = tracks.reduce((t, tr) => t + (tr.metadata?.size ?? 0), 0)
+      const chapters = episode ? [] : (item.media.chapters ?? [])
+      const duration = tracks.reduce((t, tr) => t + tr.duration, 0)
+      const coverUrl = abs.coverUrl(item, 800)
+      if (coverUrl) {
+        const res = await fetch(coverUrl).catch(() => null)
+        if (res?.ok) await cache.put(fileUrl(key, 'cover'), res)
+      }
+
+      const finished = new Promise<NativeDownloadEvent>((resolve) => (nativeWaits[key] = resolve))
+      controller.signal.addEventListener('abort', () => void downloadCommand('cancel', { key }).catch(() => {}))
+      await downloadCommand('start', {
+        key,
+        server: location.origin,
+        token: useAuth().token,
+        tracks: tracks.map((t) => ({ index: t.index, url: new URL(t.contentUrl, location.href).href })),
+        meta: {
+          itemId,
+          episodeId,
+          title,
+          author,
+          cover: coverUrl ? new URL(coverUrl, location.href).href : null,
+          duration,
+          tracks: tracks.map((t) => ({ index: t.index, startOffset: t.startOffset, duration: t.duration })),
+          chapters
+        }
+      })
+      const end = await finished
+      if (end.cancelled) return
+      if (!end.done) throw new Error(end.error || 'Download failed')
+
+      index[key] = {
+        key,
+        itemId,
+        episodeId,
+        title,
+        author,
+        item: { ...item, media: { ...item.media, tracks: undefined, episodes: episode ? [episode] : undefined } },
+        tracks: tracks.map(({ index, startOffset, duration, title, contentUrl, mimeType }) => ({ index, startOffset, duration, title, contentUrl, mimeType })),
+        chapters,
+        duration,
+        bytes: end.received,
+        downloadedAt: Date.now(),
+        native: true
+      }
+      saveIndex()
+    } catch (e) {
+      await purge(cache, key)
+      void downloadCommand('delete', { key }).catch(() => {})
+      if (!controller.signal.aborted) errors[key] = e instanceof Error ? e.message : String(e)
+    } finally {
+      delete nativeWaits[key]
+      delete active[key]
+      refreshUsage()
+    }
+  }
+
+  /** Progress of a native download, from the app. */
+  function nativeProgress(e: NativeDownloadEvent) {
+    if (active[e.key]) active[e.key].received = e.received
+    if (e.done || e.cancelled || e.error) nativeWaits[e.key]?.(e)
+  }
+
+  /**
+   * Audio downloaded before the app played audio itself is in Cache Storage, where the app's player can't reach it.
+   * Each is downloaded again into the app's storage, one at a time, and the old copy removed once the new one is
+   * there. Without the server, or on mobile data, it waits for the next start.
+   */
+  let migrating = false
+  async function migrateToNative() {
+    if (migrating || !(await nativeReady)) return
+    // Not over mobile data: books are often a gigabyte or more.
+    const connection = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection
+    if (connection?.type === 'cellular' || connection?.saveData) return
+    migrating = true
+    try {
+      const have = new Set((await downloadCommand<{ keys: string[] }>('list').catch(() => ({ keys: [] as string[] }))).keys)
+      for (const d of Object.values(index)) {
+        if (d.kind === 'ebook' || (d.native && have.has(d.key))) continue
+        const old = { ...d }
+        delete index[d.key]
+        await download(old.itemId, old.episodeId)
+        if (index[old.key]) {
+          // The new copy is there: drop the old audio, keeping the cover (downloadNative saved a fresh one).
+          if (!old.native) {
+            const cache = await caches.open(CACHE)
+            await Promise.all(Object.keys(old.parts ?? Object.fromEntries(old.tracks.map((t) => [t.index, 1]))).flatMap((i) => {
+              const url = fileUrl(old.key, i)
+              return Array.from({ length: old.parts?.[i] ?? 1 }, (_, n) => cache.delete(partUrl(url, n)))
+            }))
+          }
+          index[old.key].downloadedAt = old.downloadedAt
+        } else {
+          index[old.key] = old // couldn't download it now: keep the old one, playable as before
+        }
+        saveIndex()
+      }
+    } finally {
+      migrating = false
       refreshUsage()
     }
   }
@@ -257,6 +381,7 @@ export const useDownloads = defineStore('downloads', () => {
   async function removeKey(key: string) {
     const d = index[key]
     if (!d) return
+    if (d.native) await downloadCommand('delete', { key }).catch(() => {})
     await purge(await caches.open(CACHE), key)
     delete index[key]
     saveIndex()
@@ -288,6 +413,8 @@ export const useDownloads = defineStore('downloads', () => {
     remove,
     removeEbook,
     fileObjectUrl,
-    refreshUsage
+    refreshUsage,
+    nativeProgress,
+    migrateToNative
   }
 })

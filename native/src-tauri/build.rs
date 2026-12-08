@@ -16,6 +16,8 @@ fn main() {
                 "hide_window",
                 "media_state",
                 "download_state",
+                "native_player",
+                "native_download",
             ]),
         ),
     )
