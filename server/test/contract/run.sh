@@ -13,6 +13,15 @@ copy_db() {
   docker cp "$NAME:/config/absdatabase.sqlite" "$TMP/absdatabase.sqlite"
   for f in absdatabase.sqlite-wal absdatabase.sqlite-shm; do docker cp "$NAME:/config/$f" "$TMP/$f" 2>/dev/null || true; done
 }
+# The official server allows 40 sign-in requests per 10 minutes, counted in memory, and this whole run makes more
+# than that within one window. A restart starts a new window.
+URL=$(node -p "JSON.parse(require('fs').readFileSync('../e2e/.abs.json', 'utf8')).url")
+fresh_limits() {
+  docker restart "$NAME" >/dev/null
+  for _ in $(seq 60); do curl -sf "$URL/status" >/dev/null && return 0; sleep 1; done
+  echo "The official server didn't come back after a restart" >&2
+  return 1
+}
 # Read-only routes first. Then the playback tests, which change the official server's state, on a fresh copy.
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" npx vitest run test/contract --exclude '**/playback.contract.test.ts' --exclude '**/writes.contract.test.ts'
@@ -44,6 +53,9 @@ ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_NOTIFICATIONS=1 npx vitest run test/co
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_TOOLS=1 npx vitest run test/contract/tools.contract.test.ts
 # Auth settings and the OpenID routes: the official server's settings are put back afterwards. Its auth routes
-# allow 40 requests per 10 minutes, so this runs once per window.
+# allow 40 requests per 10 minutes, so it gets a window of its own.
+fresh_limits
 copy_db
 ABS_DB="$TMP/absdatabase.sqlite" CONTRACT_AUTH=1 npx vitest run test/contract/auth.contract.test.ts
+# Leave a fresh window for whatever signs in next (the Playwright suite on CI).
+fresh_limits
