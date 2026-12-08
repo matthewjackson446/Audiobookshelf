@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { abs } from '@/api/abs'
 import { formatDuration, formatTime } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
-import { usePlayer } from '@/stores/player'
+import { BOOSTS, usePlayer } from '@/stores/player'
 import { useQueue } from '@/stores/queue'
 import { useSettings } from '@/stores/settings'
 import Icon from './Icon.vue'
@@ -56,6 +56,12 @@ function onScrubEnd() {
 }
 function nextRate() {
   player.setRate(RATES[(RATES.indexOf(player.rate) + 1) % RATES.length])
+}
+// Volume boost for this book: off, +50%, +100%.
+const boostLabel = computed(() => (player.boost > 1 ? `+${Math.round((player.boost - 1) * 100)}%` : ''))
+function nextBoost() {
+  const i = BOOSTS.indexOf(player.boost as (typeof BOOSTS)[number])
+  player.setBoost(BOOSTS[(i + 1) % BOOSTS.length])
 }
 function openItem() {
   player.expanded = false
@@ -145,8 +151,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <div class="phone-tools flex items-center gap-1.5">
             <button class="tool" aria-label="Playback speed" @click="nextRate"><Icon name="gauge" class="h-4 w-4" />{{ player.rate }}×</button>
             <SleepMenu pill />
-            <button v-if="player.chapters.length" class="tool" @click="showPanel('chapters')"><Icon name="chapters" class="h-4 w-4" />Chapters</button>
-            <button class="tool" @click="showPanel('queue')"><Icon name="queue" class="h-4 w-4" />Up next</button>
+            <button class="tool" :class="{ 'tool-on': player.boost > 1 }" aria-label="Volume boost" title="Volume boost for this book" @click="nextBoost"><Icon name="volume" class="h-4 w-4" /><span v-if="boostLabel">{{ boostLabel }}</span><span v-else class="narrow-hide">Boost</span></button>
+            <button v-if="player.chapters.length" class="tool" aria-label="Chapters" @click="showPanel('chapters')"><Icon name="chapters" class="h-4 w-4" /><span class="narrow-hide">Chapters</span></button>
+            <button class="tool" aria-label="Up next" @click="showPanel('queue')"><Icon name="queue" class="h-4 w-4" /><span class="narrow-hide">Up next</span></button>
           </div>
           <button v-if="nextChapter" class="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 text-left" @click="showPanel('chapters')">
             <span class="text-[10px] font-bold tracking-wider text-ink-500">NEXT</span>
@@ -259,6 +266,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="flex flex-1 items-center gap-2">
           <button class="tool" aria-label="Playback speed" title="Playback speed" @click="nextRate"><Icon name="gauge" class="h-4 w-4" />{{ player.rate }}×</button>
           <SleepMenu pill />
+          <button class="tool" :class="{ 'tool-on': player.boost > 1 }" aria-label="Volume boost" title="Volume boost for this book" @click="nextBoost"><Icon name="volume" class="h-4 w-4" /><span v-if="boostLabel">{{ boostLabel }}</span><span v-else class="narrow-hide">Boost</span></button>
         </div>
         <div class="flex items-center gap-5">
           <button class="icon-btn h-10 w-10 text-ink-100" aria-label="Previous chapter" title="Previous chapter" @click="player.prevChapter()"><Icon name="prev" class="h-5.5 w-5.5" /></button>
@@ -292,8 +300,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .tool {
   @apply flex h-8 items-center gap-1.5 rounded-full bg-white/8 px-3 text-xs font-semibold whitespace-nowrap text-ink-100 tabular-nums transition-colors hover:bg-white/14;
 }
+.tool-on {
+  @apply bg-accent/10 text-accent hover:bg-accent/15;
+}
 .phone-tools .tool {
   @apply flex-1 justify-center px-2;
+}
+/* Five pills don't fit across a phone with their labels: the ones that are only an icon and a word lose the word. */
+@media (max-width: 440px) {
+  .phone-tools .narrow-hide {
+    @apply sr-only;
+  }
 }
 .seg {
   @apply flex-1 rounded-md px-2 py-1.5 whitespace-nowrap text-ink-500 transition-colors hover:text-ink-100;

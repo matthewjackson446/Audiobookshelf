@@ -11,9 +11,13 @@ export interface Settings {
   autoplayQueue: boolean
   /** When a book in a series finishes with nothing queued: offer the next book, play it, or do nothing. */
   seriesNext: 'ask' | 'play' | 'off'
+  /** Start a few seconds back after a pause, more the longer it was (see resumeRewind). */
+  rewindOnResume: boolean
+  /** On the Android app: shaking the phone near the end of the sleep timer starts it again. */
+  shakeToExtend: boolean
 }
 
-const DEFAULTS: Settings = { skipBack: 10, skipForward: 30, autoplayQueue: true, seriesNext: 'ask' }
+const DEFAULTS: Settings = { skipBack: 10, skipForward: 30, autoplayQueue: true, seriesNext: 'ask', rewindOnResume: true, shakeToExtend: true }
 
 /** Preferences for this device, kept in localStorage. */
 export const useSettings = defineStore('settings', () => {

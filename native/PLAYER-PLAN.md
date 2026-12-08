@@ -1,0 +1,121 @@
+# Shelf on Android as a full media player
+
+The goal is for Shelf's Android app to behave like Audible or Spotify in the hand, on the lock screen, with
+headphones and in the car. Windows is unchanged unless a step says otherwise.
+
+## Where it stands (v0.3.1, plus the uncommitted headphones fix)
+
+- The audio plays in the WebView (`src/stores/player.ts`, an `<audio>` element).
+- `PlaybackService.kt` copies the page's state into Android's media session, which drives the notification, the
+  lock screen and headphone buttons. It sends the controls back to the page.
+- Downloads are stored in the WebView's Cache Storage, in pieces (`src/stores/downloads.ts`), and are served
+  to the `<audio>` element by the service worker.
+- Progress is synced by the page (`player.sync`).
+- Already there: skip lengths you can set, headphone next/previous mapped to skips, a sleep timer (minutes or end
+  of chapter, with fade-out), speed, chapters, bookmarks, a queue, downloads, resuming after calls and notification
+  sounds, and pausing when headphones disconnect (uncommitted).
+
+**The limit:** the player only exists while the app's page does. When Android closes the app, nothing is left to
+answer a headphone or car "play". For the same reason Android Auto can't start a book, because it can't open the
+page. Three of the features below need the audio to play natively instead. That is why the plan has two stages.
+
+## Stage 1: in the WebView player (release v0.3.2) — built and tested on the emulator, 2026-12-08
+
+These are small, and each works with the player as it is.
+
+1. **Headphones disconnect → pause.** Done and tested on the emulator; not committed.
+2. **Rewind a little on resume.** After a pause, resume from slightly earlier, depending on how long playback was
+   paused:
+
+   | Paused for | Rewind |
+   |---|---|
+   | under 10 s | none |
+   | under 5 min | 3 s |
+   | under 1 h | 10 s |
+   | longer | 30 s |
+
+   Never before the start of the chapter. The pause time is saved, so this also works after the app was closed.
+   There's a setting to turn it off. It goes in `player.ts`, so the web app and Windows get it too.
+3. **Chapters on the lock screen and in the car.**
+   - The media session's title becomes the chapter name, and the subtitle becomes the book and author.
+   - The duration and position become the chapter's, so the lock-screen seek bar covers the current chapter.
+     A seek is turned back into a book time.
+   - The notification gets the same.
+   - This uses the `media_state` fields in `native.ts`, `lib.rs`, `ShelfPlugin.kt` and `PlaybackService.kt`.
+   - With no chapters, it stays as it is now.
+4. **Shake to extend the sleep timer.**
+   - While the timer is running and in its last minute or fading, a shake adds the timer's length again, or
+     10 minutes for "end of chapter".
+   - It uses the accelerometer (`SensorManager`) in `PlaybackService`, listening only while the timer is close
+     to the end, which saves battery and works with the screen off. It calls `extendSleep()` on the page.
+   - There's a setting to turn it off.
+5. **Volume boost.**
+   - A Web Audio gain stage on the `<audio>` element, set per book: off, +50% or +100%, with a limiter so it
+     doesn't distort.
+   - It works on all platforms.
+   - Risk: background audio through Web Audio on Android needs checking on your phone with the screen off. If
+     it's unreliable, this moves to stage 2.
+
+## Stage 2: native playback on Android (release v0.4.0)
+
+The audio moves into the Android service using Media3 (ExoPlayer and MediaSession), Google's own player library.
+It's what most Android audiobook apps use, including the official Audiobookshelf app.
+
+- **Player:** the page stays the screen you use. On Android, `player.ts` passes play, pause, seek, speed and the
+  track URLs (with the sign-in token) to the native player, and shows the state it reports back. In the browser
+  and on Windows it keeps using `<audio>`.
+- **Sync:** the native player syncs progress to the server itself (`/api/session/:id/sync`), so listening counts
+  while the page is closed. Sessions started offline are queued, as `pendingProgress` does now.
+- **Downloads:** they move to files in the app's storage, downloaded by `DownloadService`, which already shows
+  progress. Existing Cache Storage downloads are moved across once, the first time the new version runs. Offline
+  play then works without the page.
+
+What this makes possible:
+
+6. **Play from headphones or the car after the app was closed.** Media3's media button handling restarts the
+   service and carries on with the last book.
+7. **Skip silence.** ExoPlayer has this built in (`setSkipSilenceEnabled`). It's a switch in the player.
+8. **Volume boost, natively:** Android's `LoudnessEnhancer`, if stage 1's Web Audio version had problems.
+9. **Home screen widget.** Cover, title, play/pause and the two skips, updated from the native player. It works
+   when the app is closed.
+10. **Android Auto.**
+   - A `MediaLibraryService` gives the car a browse tree: Continue Listening, Downloads, then each library's
+     recent books and series.
+   - It's read from the server with the saved token, using the same API the page uses.
+   - Play and resume come from the native player, and chapters show as in stage 1.
+   - Testing uses the Desktop Head Unit on the PC.
+   - To appear in Auto from the Play Store, Google reviews the app. Installed from GitHub releases, it shows up once
+     "unknown sources" is turned on in Android Auto's developer settings. That works for you, but other people
+     would have to do the same.
+
+## Order and size
+
+| Step | Size | Release |
+|---|---|---|
+| 2 Rewind on resume | small | 0.3.2 |
+| 3 Chapters on lock screen | small | 0.3.2 |
+| 4 Shake to extend sleep | small | 0.3.2 |
+| 5 Volume boost (Web Audio) | small–medium, phone check | 0.3.2 |
+| Native player + native sync | large | 0.4.0 |
+| Native downloads + moving old ones | medium | 0.4.0 |
+| 6 Resume after closed, 7 skip silence | small once native | 0.4.0 |
+| 9 Widget | medium | 0.4.x |
+| 10 Android Auto | large | 0.5.0 |
+
+Each release goes through the usual route: tested on the emulator, PR to main, CI, then a tag.
+
+## Testing
+
+- **Emulator:** each change is tested on the emulator through CDP. `adb root` plus `am broadcast` simulates
+  headphones disconnecting, `adb emu gsm call` simulates calls, and `adb emu sensor set acceleration` simulates
+  a shake.
+- **Your phone:** stage 1's volume boost and stage 2's background playback need a check on a real phone with the
+  screen off, because Samsung's battery management is stricter than the emulator's.
+- **Automated tests:** the e2e playback tests cover the web player; the native player gets its own unit tests
+  for the sync and resume logic.
+
+## Decisions
+
+- **Native player (stage 2):** it is required for resuming after the app is closed, for Auto and for a widget
+  that works when closed. It's the biggest change to the app so far, and it rewrites how downloads are stored.
+- **Rewind amounts and shake extension:** as in the table above unless you want different ones.
