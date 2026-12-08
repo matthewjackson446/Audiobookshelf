@@ -29,6 +29,7 @@ class MediaArgs {
   var author: String? = null
   var cover: String? = null
   var playing: Boolean = false
+  var interrupted: Boolean = false
   var position: Double = 0.0
   var duration: Double = 0.0
   var rate: Double = 1.0
