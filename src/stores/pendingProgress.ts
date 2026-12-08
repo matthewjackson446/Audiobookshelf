@@ -38,8 +38,12 @@ export const usePendingProgress = defineStore('pendingProgress', () => {
   const persist = () => localStorage.setItem(KEY, JSON.stringify(pending))
   const auth = useAuth()
 
-  function save(p: Omit<PendingProgress, 'lastUpdate'>) {
-    pending[keyOf(p.itemId, p.episodeId)] = { ...p, lastUpdate: Date.now() }
+  /** Keep progress for upload later. `lastUpdate` defaults to now (the Android player sends when it was made). */
+  function save(p: Omit<PendingProgress, 'lastUpdate'> & { lastUpdate?: number }) {
+    const key = keyOf(p.itemId, p.episodeId)
+    const lastUpdate = p.lastUpdate ?? Date.now()
+    if ((pending[key]?.lastUpdate ?? 0) > lastUpdate) return
+    pending[key] = { ...p, lastUpdate }
     persist()
   }
 

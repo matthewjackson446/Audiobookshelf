@@ -90,13 +90,14 @@ export const abs = {
   coverUrl: (item: Pick<LibraryItem, 'id' | 'updatedAt' | 'media'>, width = 400) =>
     item.media?.coverPath ? `/api/items/${item.id}/cover?width=${width}&ts=${item.updatedAt ?? 0}` : null,
 
-  play: (itemId: string, episodeId?: string | null) =>
+  /** Start a listening session. `native`: for the Android app's own player, which plays the files as they are. */
+  play: (itemId: string, episodeId?: string | null, native = false) =>
     post<PlaybackSession>(episodeId ? `/api/items/${itemId}/play/${episodeId}` : `/api/items/${itemId}/play`, {
-      deviceInfo: { clientName: 'Shelf Web', deviceId: deviceId() },
-      supportedMimeTypes: playableMimeTypes(),
-      mediaPlayer: 'html5',
+      deviceInfo: { clientName: native ? 'Shelf Android' : 'Shelf Web', deviceId: deviceId() },
+      supportedMimeTypes: native ? NATIVE_MIME_TYPES : playableMimeTypes(),
+      mediaPlayer: native ? 'exoplayer' : 'html5',
       forceTranscode: false,
-      forceDirectPlay: false
+      forceDirectPlay: native
     }),
 
   syncSession: (sessionId: string, currentTime: number, timeListened: number) =>
@@ -160,6 +161,11 @@ export const abs = {
 
   listeningStats: () => get<ListeningStats>('/api/me/listening-stats')
 }
+
+/** What Android's ExoPlayer plays directly. */
+const NATIVE_MIME_TYPES = ['audio/flac', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/aac', 'audio/opus', 'audio/webm', 'audio/wav', 'audio/x-m4b']
+
+export { deviceId }
 
 function playableMimeTypes() {
   const audio = document.createElement('audio')

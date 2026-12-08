@@ -1,8 +1,11 @@
 import { reactive, ref, watch } from 'vue'
 import { abs } from '@/api/abs'
+import { useAuth } from '@/stores/auth'
 import { useDownloads } from '@/stores/downloads'
+import { usePendingProgress } from '@/stores/pendingProgress'
 import { usePlayer } from '@/stores/player'
 import { useSettings } from '@/stores/settings'
+import { nativeAudio, nativeReady, playerCommand, type NativeDownloadEvent, type NativeState } from './nativeBridge'
 
 // Hooks for the Windows and Android apps (native/, a Tauri shell around this site). In a browser nothing here does
 // anything. The app drives the page through window.shelfDesktop (tray menu, mini player, Android's media
@@ -111,11 +114,40 @@ export function changeServer() {
   return invoke('reset_server')
 }
 
+/**
+ * The Android app plays audio itself: pick up what it's playing, keep it told of the settings and the token, upload
+ * progress it couldn't send, and move older downloads into its storage.
+ */
+function attachNativePlayer() {
+  const player = usePlayer()
+  const auth = useAuth()
+  const downloads = useDownloads()
+  const pending = usePendingProgress()
+  void player.adoptNative()
+  watch(() => JSON.stringify(player.nativeSettings()), () => void playerCommand('settings', player.nativeSettings()).catch(() => {}), { immediate: true })
+  watch(
+    () => auth.token,
+    (token) => token && void playerCommand('token', { token, server: location.origin }).catch(() => {}),
+    { immediate: true }
+  )
+  const takePending = async () => {
+    const r = await playerCommand<{ pending: Record<string, { itemId: string; episodeId: string | null; currentTime: number; duration: number; isFinished: boolean; lastUpdate: number }> }>('takePending').catch(() => null)
+    const all = Object.values(r?.pending ?? {})
+    for (const p of all) pending.save({ ...p, episodeId: p.episodeId ?? null })
+    if (all.length) void pending.flush()
+  }
+  void takePending()
+  setInterval(takePending, 60 * 1000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void takePending())
+  void downloads.migrateToNative()
+}
+
 const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000
 
 export function installNativeHooks() {
   if (!isNative) return
   const player = usePlayer()
+  const auth = useAuth()
   const { settings } = useSettings()
   ;(window as unknown as { shelfDesktop: unknown }).shelfDesktop = {
     toggle: () => player.session && player.toggle(),
@@ -126,7 +158,11 @@ export function installNativeHooks() {
     skip: (direction: number) => player.session && (direction < 0 ? player.skipBack() : player.skipForward()),
     seek: (time: number) => player.session && player.seek(time),
     setMini: (on: boolean) => (mini.value = on),
-    cancelDownloads: () => Object.values(downloads.active).forEach((d) => d.controller.abort())
+    cancelDownloads: () => Object.values(downloads.active).forEach((d) => d.controller.abort()),
+    // From the Android app's own player and downloader (ShelfPlayer.kt, ServerApi.kt, Downloader.kt).
+    nativeState: (st: NativeState) => player.applyNativeState(st),
+    nativeToken: (token: string) => auth.setToken(token),
+    nativeDownload: (e: NativeDownloadEvent) => downloads.nativeProgress(e)
   }
 
   // Downloads in progress: Android shows a notification with a progress bar (and keeps the app running in the
@@ -176,6 +212,8 @@ export function installNativeHooks() {
     )
   }
 
+  if (isAndroid) void nativeReady.then((on) => on && attachNativePlayer())
+
   if (isAndroid) {
     // Mirror the player into Android's media notification and lock screen. Ordinary progress isn't sent:
     // Android moves the position along itself while playing. Seeks and any other change are.
@@ -202,10 +240,11 @@ export function installNativeHooks() {
       sent = { at: Date.now(), time: player.currentTime }
       void invoke('media_state', { state: state(player.currentTime) })
     }
-    watch(() => JSON.stringify(state(0)), send, { immediate: true })
+    watch(() => JSON.stringify(state(0)), () => !nativeAudio.available && send(), { immediate: true })
     watch(
       () => player.currentTime,
       (t) => {
+        if (nativeAudio.available) return // the app's own player is the media session
         const expected = sent.time + (player.playing ? ((Date.now() - sent.at) / 1000) * player.rate : 0)
         if (player.session && Math.abs(t - expected) > 3) send()
       }

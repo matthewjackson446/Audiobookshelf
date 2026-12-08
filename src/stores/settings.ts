@@ -15,9 +15,11 @@ export interface Settings {
   rewindOnResume: boolean
   /** On the Android app: shaking the phone near the end of the sleep timer starts it again. */
   shakeToExtend: boolean
+  /** On the Android app: quiet stretches are skipped. */
+  skipSilence: boolean
 }
 
-const DEFAULTS: Settings = { skipBack: 10, skipForward: 30, autoplayQueue: true, seriesNext: 'ask', rewindOnResume: true, shakeToExtend: true }
+const DEFAULTS: Settings = { skipBack: 10, skipForward: 30, autoplayQueue: true, seriesNext: 'ask', rewindOnResume: true, shakeToExtend: true, skipSilence: false }
 
 /** Preferences for this device, kept in localStorage. */
 export const useSettings = defineStore('settings', () => {

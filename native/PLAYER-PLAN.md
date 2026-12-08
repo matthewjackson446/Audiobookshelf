@@ -58,6 +58,11 @@ These are small, and each works with the player as it is.
 
 ## Stage 2: native playback on Android (release v0.4.0)
 
+**Status:** built and tested on the emulator; not committed. Tested: play, pause, seek, speed, the sleep timer and
+shake, chapters in the notification, progress sync, finishing a book, downloads into the app's storage, offline play
+from them, moving an older download over, resuming from a headphone button with the app closed, and the page picking
+up playback when it opens.
+
 The audio moves into the Android service using Media3 (ExoPlayer and MediaSession), Google's own player library.
 It's what most Android audiobook apps use, including the official Audiobookshelf app.
 
@@ -69,6 +74,32 @@ It's what most Android audiobook apps use, including the official Audiobookshelf
 - **Downloads:** they move to files in the app's storage, downloaded by `DownloadService`, which already shows
   progress. Existing Cache Storage downloads are moved across once, the first time the new version runs. Offline
   play then works without the page.
+
+How it's built (worked out 2026-12-08, from the code as it stands):
+
+- **One player, in the service.** `PlaybackService` becomes a Media3 `MediaSessionService` that owns an ExoPlayer
+  (`ShelfPlayer.kt`). The book's audio files are joined into one source (`ConcatenatingMediaSource2`), so the
+  player's position is the book time. A `ForwardingPlayer` shows the lock screen, notification and car the current
+  chapter (title, length, position, seeking within it) and turns next/previous into the skip buttons. ExoPlayer
+  handles audio focus (calls and notification sounds) and headphones disconnecting itself, so stage 1's
+  WebView workarounds for those go.
+- **The page drives it.** On Android, `player.ts` sends load, play, pause, seek, speed, boost, skip-silence and
+  sleep commands through one new shell command (`native_player`), and shows the state the service sends back
+  through `window.shelfDesktop.nativeState`. The web app and Windows keep the `<audio>` player unchanged.
+- **The service owns the session.** It syncs progress itself (`/api/session/:id/sync`, first after 20 s of listening
+  then every 10 s, on pause and at the end) and closes the session. When the access token has expired it
+  refreshes it with the refresh-token cookie the WebView already holds, and hands the new token to the page.
+  Progress that can't be sent (offline, or a downloaded book played offline) is kept by the service and collected
+  by the page's existing pending-progress queue, which uploads it when back online.
+- **Sleep timer, rewind on resume and shake move into the service**, because the page's timers are throttled once
+  it's in the background and nothing is playing in it.
+- **Downloads are fetched by the service** into the app's own storage (`files/downloads/<key>/`), with the
+  book's details beside them so it can play them with the app closed. The page keeps its list of downloads and
+  the progress notification as now. Ebooks and covers stay in the WebView's storage. Audio downloaded by
+  earlier versions is fetched again in the background the first time the new version runs, then the old copy is
+  removed. Until then such a book streams from the server.
+- **Resuming with the app closed.** The service remembers the last book. A headphone or car "play" (Media3's
+  playback resumption) starts a new session for it with the saved token, or plays the downloaded copy offline.
 
 What this makes possible:
 

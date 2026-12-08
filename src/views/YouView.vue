@@ -7,6 +7,7 @@ import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
 import { app, appDownloads, changeServer, checkForUpdate, installUpdate, isAndroid } from '@/lib/native'
 import { online } from '@/lib/network'
+import { nativeAudio } from '@/lib/nativeBridge'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
 import { useSettings } from '@/stores/settings'
@@ -210,6 +211,13 @@ async function logout() {
             <small class="block text-ink-500">In its last minute, shake your phone to start the timer again.</small>
           </span>
           <input v-model="settings.shakeToExtend" type="checkbox" class="h-5 w-5 accent-accent" />
+        </label>
+        <label v-if="nativeAudio.available" class="setting">
+          <span>
+            Skip silence
+            <small class="block text-ink-500">Quiet stretches between sentences and chapters are skipped.</small>
+          </span>
+          <input v-model="settings.skipSilence" type="checkbox" class="h-5 w-5 accent-accent" data-testid="skip-silence" />
         </label>
       </div>
     </section>

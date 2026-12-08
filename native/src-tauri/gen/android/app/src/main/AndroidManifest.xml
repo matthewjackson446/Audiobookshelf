@@ -33,10 +33,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Exported so the system, headphones, the car and Android's media controls can reach the media session. -->
         <service
           android:name=".PlaybackService"
-          android:exported="false"
-          android:foregroundServiceType="mediaPlayback" />
+          android:exported="true"
+          android:foregroundServiceType="mediaPlayback">
+          <intent-filter>
+            <action android:name="androidx.media3.session.MediaSessionService" />
+          </intent-filter>
+        </service>
+
+        <!-- A headphone or car "play" with the app closed starts the last book again (playback resumption). -->
+        <receiver
+          android:name="androidx.media3.session.MediaButtonReceiver"
+          android:exported="true">
+          <intent-filter>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+          </intent-filter>
+        </receiver>
 
         <service
           android:name=".DownloadService"

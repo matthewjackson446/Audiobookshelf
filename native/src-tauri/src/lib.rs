@@ -73,6 +73,8 @@ const PAGE_COMMANDS: &[&str] = &[
     "allow-hide-window",
     "allow-media-state",
     "allow-download-state",
+    "allow-native-player",
+    "allow-native-download",
 ];
 
 /// Let the Shelf page at this origin call the shell's page commands.
@@ -131,6 +133,8 @@ struct AppInfo {
     /// Whether this build can update itself (it was given an update endpoint).
     updates: bool,
     server: Option<String>,
+    /// Audio plays in the app's own player (Android): the page drives it with `native_player`.
+    native_player: bool,
 }
 
 #[tauri::command]
@@ -141,6 +145,7 @@ fn app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
         version: app.package_info().version.to_string(),
         updates: state.update_url.is_some(),
         server: load_settings(&state.settings_path).server_url,
+        native_player: cfg!(target_os = "android"),
     }
 }
 
@@ -242,6 +247,30 @@ fn media_state<R: Runtime>(_app: AppHandle<R>, _state: MediaState) {
     mobile::media_state(&_app, _state);
 }
 
+/// Android's own audio player: load, play, pause, seek, … (see ShelfPlayer.kt). Not on Windows.
+#[tauri::command]
+async fn native_player<R: Runtime>(_app: AppHandle<R>, action: String, args: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    #[cfg(mobile)]
+    return mobile::forward(&_app, "player", action, args).await;
+    #[cfg(desktop)]
+    {
+        let _ = (action, args);
+        Err("The app's own player is only on Android.".into())
+    }
+}
+
+/// Android's downloads of audio into the app's storage: start, cancel, delete, list (see Downloader.kt).
+#[tauri::command]
+async fn native_download<R: Runtime>(_app: AppHandle<R>, action: String, args: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    #[cfg(mobile)]
+    return mobile::forward(&_app, "download", action, args).await;
+    #[cfg(desktop)]
+    {
+        let _ = (action, args);
+        Err("Native downloads are only on Android.".into())
+    }
+}
+
 /// Downloads in progress, for Android's download notification and the Windows taskbar's progress bar.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -319,7 +348,9 @@ pub fn run() {
             hide_window,
             now_playing,
             media_state,
-            download_state
+            download_state,
+            native_player,
+            native_download
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
