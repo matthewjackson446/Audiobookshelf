@@ -1,0 +1,26 @@
+# Shelf Server with the Shelf web app on one port, written by server.sh to $SHELF_APPDATA/$SERVER_NAME/docker-compose.yml.
+# The library is mounted at the path the official container uses, so a restored backup's library folders resolve.
+# LIBRARY_MODE=ro (the default) keeps it read-only while the official server still runs on the same files.
+name: ${SERVER_NAME:-shelf}
+
+services:
+  shelf:
+    build:
+      context: ${SERVER_SRC:?run server.sh}
+      dockerfile: server/Dockerfile
+      args:
+        SHELF_RELEASES_REPO: ${SHELF_RELEASES_REPO:-}
+    image: shelf-server:${SERVER_VERSION:-local}
+    container_name: ${SERVER_NAME:-shelf}
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-13380}:80"
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./config:/config
+      - ./metadata:/metadata
+      - ${LIBRARY_PATH:?set LIBRARY_PATH}:${LIBRARY_MOUNT:-/audiobooks}:${LIBRARY_MODE:-ro}
+    labels:
+      net.unraid.docker.webui: http://[IP]:[PORT:${SERVER_PORT:-13380}]/
+      net.unraid.docker.icon: https://raw.githubusercontent.com/advplyr/audiobookshelf/master/client/static/icon.svg
