@@ -104,7 +104,10 @@ export async function sessionRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/session/local-all', async (req) => {
     const body = (req.body ?? {}) as { sessions?: Record<string, any>[]; deviceInfo?: Record<string, unknown> }
     const device = playback.deviceInfo(req, body.deviceInfo)
-    const results = (body.sessions || []).map((s) => playback.syncLocalSession(req.user, s, device))
+    const results = (body.sessions || []).map((s) => {
+      ctx.log.info(`[PlaybackSessionManager] Syncing local session "${s.displayTitle}" (${s.id}) (updatedAt: ${s.updatedAt})`)
+      return playback.syncLocalSession(req.user, s, device)
+    })
     return { results }
   })
 

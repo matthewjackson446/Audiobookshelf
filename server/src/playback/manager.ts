@@ -79,7 +79,7 @@ export class PlaybackManager {
 
   async startSession(user: User, deviceInfo: DeviceInfo, item: LoadedItem, episodeId: string | null, options: StartOptions): Promise<PlaybackSession> {
     for (const s of this.sessions.filter((s) => s.userId === user.id && s.deviceId === deviceInfo.id)) {
-      this.log.info(`[Playback] Closing open session "${s.displayTitle}" for "${user.username}" (${s.deviceDescription})`)
+      this.log.info(`[PlaybackSessionManager] startSession: Closing open session "${s.displayTitle}" for user "${user.username}" (Device: ${s.deviceDescription})`)
       await this.closeSession(user, s, null)
     }
 
@@ -88,12 +88,17 @@ export class PlaybackManager {
     const progress = mediaProgressFor(this.db, user.id, episodeId || item.media.row.id)
     // A finished item starts again from the beginning.
     const startTime = progress && !progress.isFinished ? Number.parseFloat(String(progress.currentTime)) || 0 : 0
+    if (progress?.isFinished) {
+      this.log.info(`[PlaybackSessionManager] Starting session for user "${user.username}" and resetting progress for finished item "${item.row.title}"`)
+    }
 
     const session = PlaybackSession.start(item, media, user.id, options.mediaPlayer || 'unknown', deviceInfo, startTime, episodeId)
     if (shouldDirectPlay) {
+      this.log.debug(`[PlaybackSessionManager] "${user.username}" starting direct play session for item "${item.row.id}" with id ${session.id} (Device: ${session.deviceDescription})`)
       session.audioTracks = media.tracks
       session.playMethod = PlayMethod.DIRECTPLAY
     } else {
+      this.log.debug(`[PlaybackSessionManager] "${user.username}" starting stream session for item "${item.row.id}" (Device: ${session.deviceDescription})`)
       const stream: Stream = new Stream({
         id: session.id,
         streamsPath: this.streamsPath,
@@ -124,6 +129,7 @@ export class PlaybackManager {
       session.stream = stream
       session.playMethod = PlayMethod.TRANSCODE
       stream.on('closed', () => {
+        this.log.debug(`[PlaybackSessionManager] Stream closed for session "${session.id}" (Device: ${session.deviceDescription})`)
         session.stream = null
       })
     }
@@ -145,13 +151,20 @@ export class PlaybackManager {
   /** Applies a periodic sync from a client: listening time and position. False if the item is gone. */
   syncSession(user: User, session: PlaybackSession, sync: { currentTime?: unknown; timeListened?: unknown; duration?: unknown }): boolean {
     const item = session.libraryItemId ? loadItem(this.db, session.libraryItemId, { episodes: false, bookRelations: false }) : null
-    if (!item) return false
+    if (!item) {
+      this.log.error(`[PlaybackSessionManager] syncSession Library Item not found "${session.libraryItemId}"`)
+      return false
+    }
     const library = item.row.libraryId ? libraries.byId(this.db, item.row.libraryId) : null
-    if (!library) return false
+    if (!library) {
+      this.log.error(`[PlaybackSessionManager] syncSession Library not found "${item.row.libraryId}"`)
+      return false
+    }
     const settings = librarySettings(library)
 
     session.currentTime = sync.currentTime as number
     session.addListeningTime(sync.timeListened)
+    this.log.debug(`[PlaybackSessionManager] syncSession "${session.id}" (Device: ${session.deviceDescription}) | Total Time Listened: ${session.timeListening}`)
     const result = createUpdateMediaProgress(this.db, user, {
       libraryItemId: item.row.id,
       episodeId: session.episodeId,
@@ -169,6 +182,7 @@ export class PlaybackManager {
   async closeSession(user: User, session: PlaybackSession, sync: Parameters<PlaybackManager['syncSession']>[2] | null) {
     if (sync) this.syncSession(user, session, sync)
     else this.saveSession(session)
+    this.log.debug(`[PlaybackSessionManager] closeSession "${session.id}"`)
     await this.removeSession(session.id)
     this.sockets.adminEmitter('user_stream_update', this.userForPublic(user))
     this.sockets.clientEmitter(session.userId!, 'user_session_closed', session.id)
@@ -189,15 +203,22 @@ export class PlaybackManager {
     if (!session) return
     this.sessions = this.sessions.filter((s) => s.id !== id)
     if (session.stream) await session.stream.close()
+    this.log.debug(`[PlaybackSessionManager] Removed session "${id}"`)
   }
 
   /** Stores a session that played offline in an app. Ported from syncLocalSession. */
   syncLocalSession(user: User, json: Record<string, any>, deviceInfo: DeviceInfo) {
     const item = typeof json.libraryItemId === 'string' ? loadItem(this.db, json.libraryItemId, { episodes: true }) : null
     const episode = json.episodeId && item?.media.kind === 'podcast' ? item.media.episodes?.find((e) => e.id === json.episodeId) : null
-    if (!item || (item.media.kind === 'podcast' && !episode)) return { id: json.id, success: false, error: 'Media item not found' }
+    if (!item || (item.media.kind === 'podcast' && !episode)) {
+      this.log.error(`[PlaybackSessionManager] syncLocalSession: Media item not found for session "${json.displayTitle}" (${json.id})`)
+      return { id: json.id, success: false, error: 'Media item not found' }
+    }
     const library = item.row.libraryId ? libraries.byId(this.db, item.row.libraryId) : null
-    if (!library) return { id: json.id, success: false, error: 'Library not found' }
+    if (!library) {
+      this.log.error(`[PlaybackSessionManager] syncLocalSession: Library not found for session "${json.displayTitle}" (${json.id})`)
+      return { id: json.id, success: false, error: 'Library not found' }
+    }
 
     json.userId = user.id
     json.serverVersion = COMPAT_SERVER_VERSION
@@ -207,11 +228,15 @@ export class PlaybackManager {
       json.id = mapped
     }
     if (json.libraryItemId !== item.row.id) {
+      this.log.info(`[PlaybackSessionManager] Mapped old libraryItemId "${json.libraryItemId}" to ${item.row.id}`)
       json.libraryItemId = item.row.id
       json.bookId = episode ? null : item.media.row.id
     }
     if (!json.bookId && !episode) json.bookId = item.media.row.id
-    if (episode && json.episodeId !== episode.id) json.episodeId = episode.id
+    if (episode && json.episodeId !== episode.id) {
+      this.log.info(`[PlaybackSessionManager] Mapped old episodeId "${json.episodeId}" to ${episode.id}`)
+      json.episodeId = episode.id
+    }
     if (json.libraryId !== item.row.libraryId) json.libraryId = item.row.libraryId
 
     let session = typeof json.id === 'string' ? playbackSessions.byId(this.db, json.id) : null
@@ -224,6 +249,7 @@ export class PlaybackManager {
       if (!session.displayTitle) session.displayTitle = item.row.title
       if (!session.displayAuthor) session.displayAuthor = item.row.authorNamesFirstLast
       session.duration = media.duration
+      this.log.debug(`[PlaybackSessionManager] Inserting new session for "${session.displayTitle}" (${session.id})`)
       playbackSessions.upsert(this.db, session)
     } else {
       session.currentTime = json.currentTime
@@ -233,6 +259,7 @@ export class PlaybackManager {
       if (Number.isNaN(when.valueOf())) when = new Date()
       session.date = localDate(when)
       session.dayOfWeek = localDayOfWeek(when)
+      this.log.debug(`[PlaybackSessionManager] Updated session for "${session.displayTitle}" (${session.id})`)
       playbackSessions.update(this.db, session)
     }
 
@@ -241,8 +268,15 @@ export class PlaybackManager {
     const existing = mediaProgressFor(this.db, user.id, mediaItemId)
     const existingUpdatedAt = existing ? (toOldMediaProgress(existing).lastUpdate ?? 0) : 0
     if (existing && existingUpdatedAt > (session.updatedAt ?? 0)) {
-      this.log.info(`[Playback] Not updating progress for "${session.displayTitle}": it was updated more recently`)
+      this.log.info(
+        `[PlaybackSessionManager] Not updating progress for "${session.displayTitle}" because it has been updated more recently (${existingUpdatedAt} > ${session.updatedAt}) (incoming currentTime: ${session.currentTime}) (current currentTime: ${existing.currentTime})`
+      )
       return result
+    }
+    if (existing) {
+      this.log.info(`[PlaybackSessionManager] Updating progress for "${session.displayTitle}" with current time ${session.currentTime} (previously ${existing.currentTime})`)
+    } else {
+      this.log.info(`[PlaybackSessionManager] Creating new media progress for media item "${session.displayTitle}"`)
     }
     const settings = librarySettings(library)
     const update = createUpdateMediaProgress(this.db, user, {
@@ -264,14 +298,20 @@ export class PlaybackManager {
     // The folder is created when the first transcode starts.
     const entries = await fs.readdir(this.streamsPath).catch(() => [] as string[])
     for (const id of entries) {
-      if (UUID_V4.test(id) && !this.getSession(id)) await fs.rm(path.join(this.streamsPath, id), { recursive: true, force: true })
+      if (!UUID_V4.test(id) || this.getSession(id)) continue
+      const streamPath = path.join(this.streamsPath, id)
+      this.log.debug(`[PlaybackSessionManager] Removing orphan stream "${streamPath}"`)
+      await fs.rm(streamPath, { recursive: true, force: true })
     }
   }
 
   /** Closes sessions with no sync for 36 hours (upstream runs this nightly). */
   async closeStaleOpenSessions() {
     const cutoff = Date.now() - 36 * 60 * 60 * 1000
-    for (const s of this.sessions.filter((s) => (s.updatedAt ?? 0) < cutoff)) await this.removeSession(s.id)
+    for (const s of this.sessions.filter((s) => (s.updatedAt ?? 0) < cutoff)) {
+      this.log.info(`[PlaybackSessionManager] Closing stale session "${s.displayTitle}" (${s.id}) last updated at ${new Date(s.updatedAt ?? 0)}`)
+      await this.removeSession(s.id)
+    }
   }
 
   /** On shutdown: stores what open sessions have so far and stops transcodes. Upstream loses these. */
