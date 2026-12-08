@@ -15,12 +15,16 @@
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Android Automotive (a car running Android itself) can install the app; phones still can too. -->
+    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
 
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.shelf_app"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- Android Auto: Shelf is a media app (PlaybackService's library). -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
@@ -42,6 +46,9 @@
           android:foregroundServiceType="mediaPlayback">
           <intent-filter>
             <action android:name="androidx.media3.session.MediaSessionService" />
+            <action android:name="androidx.media3.session.MediaLibraryService" />
+            <!-- Android Auto and Android Automotive find media apps by this older action. -->
+            <action android:name="android.media.browse.MediaBrowserService" />
           </intent-filter>
         </service>
 

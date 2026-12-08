@@ -108,6 +108,8 @@ class ShelfPlayer(private val context: Context) {
 
   var book: Book? = null
     private set
+  /** Speed, the sleep timer or the book changed: the car's buttons show them. */
+  var onControlsChanged: (() -> Unit)? = null
   private var error: String? = null
   private var ended = false
 
@@ -231,6 +233,7 @@ class ShelfPlayer(private val context: Context) {
     setBoost(boostLevel)
     exo.playWhenReady = play
     player.chapterMaybeChanged(force = true)
+    onControlsChanged?.invoke() // a podcast episode has no bookmark button
     PlaybackService.ensureRunning(context)
     report()
   }
@@ -258,6 +261,7 @@ class ShelfPlayer(private val context: Context) {
     exo.setPlaybackSpeed(rate.toFloat())
     prefs.edit().putFloat("rate", rate.toFloat()).apply()
     report()
+    onControlsChanged?.invoke()
   }
 
   fun setBoost(level: Double) {
@@ -302,6 +306,14 @@ class ShelfPlayer(private val context: Context) {
     }
     exo.volume = 1f
     report()
+    onControlsChanged?.invoke()
+  }
+
+  /** The sleep timer as the car's button shows it, or null when it's off. */
+  fun sleepLabel(): String? = when {
+    sleepAt != null -> "Sleep: end of chapter"
+    sleepLeft != null -> "Sleep: ${(sleepLength / 60).toInt()} min"
+    else -> null
   }
 
   /** A shake near the end: the timer starts again at its length, or 10 minutes for "end of chapter". */
@@ -379,6 +391,7 @@ class ShelfPlayer(private val context: Context) {
       pause()
       exo.volume = 1f
       listenForShake(false)
+      onControlsChanged?.invoke()
     }
   }
 
@@ -523,6 +536,8 @@ class ShelfPlayer(private val context: Context) {
 
   fun api(method: String, url: String, body: JSONObject?): JSONObject? = ServerApi.api(context, method, url, body)
 
+  fun apiText(method: String, url: String): String? = ServerApi.text(context, method, url, null)
+
   // ---- Books ----
 
   /** A book from a session the server started: its files stream from the session's public track URLs. */
@@ -578,24 +593,38 @@ class ShelfPlayer(private val context: Context) {
     val itemId = last.getString("itemId")
     val episodeId = last.optString("episodeId").takeIf { it.isNotEmpty() && it != "null" }
     val cover = last.optString("cover").takeIf { it.isNotEmpty() && it != "null" }
-    val key = last.optString("download").takeIf { it.isNotEmpty() && it != "null" } ?: (if (episodeId != null) "$itemId:$episodeId" else itemId)
+    val (b, startAt) = prepareItem(itemId, episodeId, cover, last.optDouble("time", 0.0)) ?: return false
+    main.post { start(b, startAt, true, prefs.getFloat("rate", 1f).toDouble(), 1.0) }
+    return true
+  }
+
+  /**
+   * A book ready to start, and where: a new session on the server (playing the download's files if it has one),
+   * or the download on its own when the server can't be reached. Runs off the main thread.
+   */
+  fun prepareItem(itemId: String, episodeId: String?, cover: String?, fallbackTime: Double = 0.0): Pair<Book, Double>? {
+    val key = if (episodeId != null) "$itemId:$episodeId" else itemId
     val server = server()
+    val art = cover ?: server?.let { "$it/api/items/$itemId/cover?width=512" }
     val online = server?.let {
       try {
-        val path = if (episodeId != null) "$itemId/$episodeId" else itemId
-        api("POST", "$it/api/items/$path/play", JSONObject()
+        val path = if (episodeId != null) "$itemId/play/$episodeId" else "$itemId/play"
+        api("POST", "$it/api/items/$path", JSONObject()
           .put("deviceInfo", JSONObject().put("clientName", "Shelf Android").put("deviceId", prefs.getString("deviceId", "") ?: ""))
           .put("supportedMimeTypes", JSONArray(listOf("audio/mpeg", "audio/mp4", "audio/aac", "audio/flac", "audio/ogg", "audio/opus", "audio/x-m4b", "audio/webm", "audio/wav")))
           .put("mediaPlayer", "exoplayer").put("forceDirectPlay", true))
       } catch (e: IOException) {
+        android.util.Log.w("ShelfPlayer", "Couldn't start a session for $key", e)
         null
       }
     }
-    val b = online?.let { bookFromSession(it, server!!, cover, key) } ?: localBook(key, cover, null) ?: return false
-    val startAt = if (online != null) online.optDouble("currentTime", last.optDouble("time")) else last.optDouble("time")
-    main.post { start(b, startAt, true, prefs.getFloat("rate", 1f).toDouble(), 1.0) }
-    return true
+    val b = online?.let { bookFromSession(it, server!!, art, key) } ?: localBook(key, art, null) ?: return null
+    return b to (if (online != null) online.optDouble("currentTime", fallbackTime) else fallbackTime)
   }
+
+  /** Start a book prepared by [prepareItem], at the saved speed. Main thread. */
+  fun startPrepared(prepared: Pair<Book, Double>) =
+    start(prepared.first, prepared.second, true, prefs.getFloat("rate", 1f).toDouble(), 1.0)
 }
 
 fun jsonList(a: JSONArray?): List<JSONObject> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
