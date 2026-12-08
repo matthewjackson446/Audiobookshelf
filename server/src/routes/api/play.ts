@@ -44,6 +44,7 @@ export async function playRoutes(app: FastifyInstance, ctx: Ctx) {
   async function start(req: FastifyRequest, reply: FastifyReply, item: LoadedItem, episodeId: string | null) {
     const body = (req.body ?? {}) as StartOptions
     const device = ctx.playback.deviceInfo(req, body.deviceInfo)
+    ctx.log.debug(`[PlaybackSessionManager] startSessionRequest for device ${device.deviceDescription}`)
     const session = await ctx.playback.startSession(req.user, device, item, episodeId, body)
     return reply.send(session.toJSONForClient(ctx.playback.expandedItem(item)))
   }
