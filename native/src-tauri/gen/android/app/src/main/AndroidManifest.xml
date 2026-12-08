@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- ExoPlayer holds a wake lock while playing, so streaming carries on with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Downloads carry on in the background, with a progress notification (DownloadService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Self-update: hand a newer APK from the project's releases to the system installer. -->

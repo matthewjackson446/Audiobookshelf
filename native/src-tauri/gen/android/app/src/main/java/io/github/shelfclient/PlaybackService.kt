@@ -37,7 +37,7 @@ class PlaybackService : MediaSessionService() {
     fun ensureRunning(context: Context) {
       if (instance != null) return
       try {
-        // A plain start: Media3 moves the service to the foreground itself once something plays.
+        // A plain start: Media3 moves the service to the foreground itself once something plays (see addSession).
         context.startService(Intent(context, PlaybackService::class.java))
       } catch (_: IllegalStateException) {
         // Not allowed from the background; the page is on screen whenever it loads a book, so this is rare.
@@ -95,6 +95,11 @@ class PlaybackService : MediaSessionService() {
       })
       .build()
     setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_shelf) })
+    // Media3 only shows the notification and moves the service to the foreground for sessions it knows about. A
+    // session returned from onGetSession is added when a controller (headphones, the car) first connects, but a
+    // book started in the app has none, so without this it would play as a background service, which Android
+    // freezes or stops soon after the app leaves the screen.
+    addSession(session!!)
   }
 
   private fun itemsFor(b: Book, time: Double) = MediaSession.MediaItemsWithStartPosition(
