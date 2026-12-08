@@ -1,0 +1,27 @@
+# Shelf Server trial on a Docker host, written by server-trial.sh to $SHELF_APPDATA/shelf-server/docker-compose.yml.
+# It serves the Shelf web app and the API on one port. It runs next to the official server on a copy of its database and metadata. The library is mounted read-only at
+# the same path the official container uses, so the copied library folder paths resolve and nothing in it can change.
+name: shelf-server
+
+services:
+  shelf-server:
+    build:
+      context: ${SERVER_SRC:?run server-trial.sh}
+      dockerfile: server/Dockerfile
+      args:
+        SHELF_RELEASES_REPO: ${SHELF_RELEASES_REPO:-}
+    image: shelf-server:${SERVER_VERSION:-local}
+    container_name: shelf-server
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-13379}:80"
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./config:/config
+      - ./metadata:/metadata
+      - ./seed:/seed:ro
+      - ${LIBRARY_PATH:?set LIBRARY_PATH}:${LIBRARY_MOUNT:-/audiobooks}:ro
+    labels:
+      net.unraid.docker.webui: http://[IP]:[PORT:${SERVER_PORT:-13379}]/
+      net.unraid.docker.icon: https://raw.githubusercontent.com/advplyr/audiobookshelf/master/client/static/icon.svg

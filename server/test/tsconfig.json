@@ -1,0 +1,7 @@
+{
+  // The tests aren't in ../tsconfig.json's "include". Without this the test runner looks further up for one and
+  // finds the web app's, whose @vue/tsconfig isn't installed when only the server's packages are.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "rootDir": "..", "noEmit": true },
+  "include": ["**/*", "../src"]
+}

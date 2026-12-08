@@ -24,6 +24,8 @@ export const useAuth = defineStore('auth', () => {
   // As the server checks them: collections need these; playlists are always the user's own.
   const canUpdate = computed(() => !!user.value?.permissions?.update)
   const canDelete = computed(() => !!user.value?.permissions?.delete)
+  /** Admin and root accounts can open Administration; the server checks each call too. */
+  const isAdmin = computed(() => user.value?.type === 'admin' || user.value?.type === 'root')
   const currentLibrary = computed(() => libraries.value.find((l) => l.id === currentLibraryId.value) ?? libraries.value[0] ?? null)
 
   function setToken(t: string | null) {
@@ -86,6 +88,13 @@ export const useAuth = defineStore('auth', () => {
     await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
   }
 
+  /** Reload the library list (after an admin adds, renames, reorders or removes one). */
+  async function refreshLibraries() {
+    libraries.value = await abs.libraries()
+    if (!libraries.value.some((l) => l.id === currentLibraryId.value) && libraries.value[0]) setLibrary(libraries.value[0].id)
+    saveCache()
+  }
+
   function saveCache() {
     if (!user.value) return
     const { accessToken: _a, token: _t, ...safeUser } = user.value
@@ -98,7 +107,7 @@ export const useAuth = defineStore('auth', () => {
     try {
       const res = await abs.authorize()
       sortingIgnorePrefix.value = !!res.serverSettings?.sortingIgnorePrefix
-    await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
+      await afterLogin(res.user, res.userDefaultLibraryId, res.serverSettings?.version)
       return true
     } catch (e) {
       // Server unreachable (not a rejected token): carry on offline with the saved copy.
@@ -141,6 +150,8 @@ export const useAuth = defineStore('auth', () => {
     offline,
     canUpdate,
     canDelete,
+    isAdmin,
+    refreshLibraries,
     setToken,
     setLibrary,
     progressFor,

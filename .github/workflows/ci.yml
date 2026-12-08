@@ -24,6 +24,26 @@ jobs:
       - name: Build the Docker image
         run: docker build -t shelf:ci .
 
+  server:
+    # Shelf Server (server/): type-check, unit tests and its Docker image.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the Docker image (server and web app, from the repo root)
+        run: docker build -f Dockerfile -t shelf-server:ci ..
+
   e2e:
     # Runs the Playwright tests against a disposable Audiobookshelf server with generated sample audio.
     runs-on: ubuntu-latest
@@ -36,6 +56,9 @@ jobs:
       - run: npm ci
       - name: Start a test Audiobookshelf server
         run: bash e2e/start-abs.sh
+      - name: Shelf Server contract tests (compare responses with the official server)
+        working-directory: server
+        run: npm ci && npm run test:contract
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - name: Keep the report when tests fail

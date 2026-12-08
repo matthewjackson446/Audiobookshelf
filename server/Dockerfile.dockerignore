@@ -1,0 +1,16 @@
+# What `docker build -f server/Dockerfile .` sees from the repo root: the web app's sources and the server's.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!pwa-assets.config.ts
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+!public
+!src
+!server/package.json
+!server/package-lock.json
+!server/tsconfig.json
+!server/src
