@@ -99,6 +99,16 @@ describe('sign-in', () => {
     expect(res.json().user.isOldToken).toBe(true)
   })
 
+  it('keeps the old-token flag on the user until an expiring token is used, as upstream does', async () => {
+    const { user } = await initAndLogin(s)
+    const login = async () =>
+      (await s.app.inject({ method: 'POST', url: '/login', payload: { username: 'root', password: 'secret' } })).json().user
+    await s.app.inject({ url: '/api/me', headers: bearer(user.token) })
+    expect((await login()).isOldToken).toBe(true)
+    await s.app.inject({ url: '/api/me', headers: bearer(user.accessToken) })
+    expect((await login()).isOldToken).toBeUndefined()
+  })
+
   it('refuses expired access tokens and inactive users', async () => {
     const { user } = await initAndLogin(s)
     const expired = jwt.sign({ userId: user.id, type: 'access', exp: Math.floor(Date.now() / 1000) - 10 }, s.ctx.tokens.secret)

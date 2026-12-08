@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app.js'
 import { loadConfig } from '../src/config.js'
 import { openDatabase, type Db } from '../src/db/index.js'
+import { readSetting, writeSetting } from '../src/db/settings.js'
 import type { Ctx } from '../src/context.js'
 
 export interface TestServer {
@@ -18,7 +19,9 @@ export async function startTestServer(env: Record<string, string> = {}, db: Db =
   // A folder of its own for whatever the server writes (logs, backups, streams), unless the test gives paths.
   const scratch = env.METADATA_PATH && env.CONFIG_PATH ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'))
   const dirs = scratch ? { CONFIG_PATH: path.join(scratch, 'config'), METADATA_PATH: path.join(scratch, 'metadata') } : {}
-  const { app, ctx } = await buildApp(loadConfig([], { ...dirs, ...env }), db, { logger: false })
+  const config = loadConfig([], { ...dirs, ...env })
+  keepBackupsInside(db, config.metadataPath)
+  const { app, ctx } = await buildApp(config, db, { logger: false })
   return {
     app,
     ctx,
@@ -29,6 +32,16 @@ export async function startTestServer(env: Record<string, string> = {}, db: Db =
       if (scratch) fs.rmSync(scratch, { recursive: true, force: true })
     }
   }
+}
+
+/**
+ * A database imported from the official server brings its backup folder (/metadata/backups), which the server
+ * creates at startup: outside the test's folder, and not writable on CI. Keep it in the test's own folder.
+ */
+function keepBackupsInside(db: Db, metadataPath: string) {
+  const settings = readSetting<{ backupPath?: string }>(db, 'server-settings')
+  if (!settings?.backupPath || path.resolve(settings.backupPath).startsWith(path.resolve(metadataPath))) return
+  writeSetting(db, 'server-settings', { ...settings, backupPath: path.join(metadataPath, 'backups') })
 }
 
 /** Creates the root user through /init, then signs in. */

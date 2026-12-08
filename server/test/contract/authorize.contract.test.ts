@@ -20,6 +20,8 @@ function normalise(body: any) {
   delete b.serverSettings.version
   delete b.serverSettings.buildNumber
   delete b.serverSettings.timeZone
+  // Ours keeps its backups in the test folder (see startTestServer).
+  delete b.serverSettings.backupPath
   b.user.mediaProgress.sort((x: any, y: any) => x.id.localeCompare(y.id))
   return b
 }
@@ -30,12 +32,17 @@ describe.skipIf(!absDb)('contract: sign-in against the official server', () => {
   let dir: string
 
   beforeAll(async () => {
-    const res = await fetch(`${details!.url}/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-return-tokens': 'true' },
-      body: JSON.stringify({ username: details!.username, password: details!.password })
-    })
-    upstreamLogin = await res.json()
+    const login = async () =>
+      (await fetch(`${details!.url}/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-return-tokens': 'true' },
+        body: JSON.stringify({ username: details!.username, password: details!.password })
+      })).json()
+    // The official server flags a user whose last request used a token with no expiry (isOldToken) until one with
+    // an expiring token comes in, so its /login body depends on what ran before. Start from a known state.
+    const first = await login()
+    await fetch(`${details!.url}/api/me`, { headers: { authorization: `Bearer ${first.user.accessToken}` } })
+    upstreamLogin = await login()
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-contract-'))
     const db = openDatabase(path.join(dir, 'shelf.sqlite'))
     importAbsDatabase(db, absDb!)

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, expect } from 'vitest'
 import { openDatabase } from '../../src/db/index.js'
 import { importAbsDatabase } from '../../src/db/importAbs.js'
+import { readSetting } from '../../src/db/settings.js'
 import { startTestServer, type TestServer } from '../helpers.js'
 
 /**
@@ -171,7 +172,10 @@ export function dualHarness(env: Record<string, string> = {}) {
         db.prepare(`UPDATE ${table} SET coverPath = ? WHERE id = ?`).run(local, row.id)
       }
     }
+    const theirBackups = readSetting<{ backupPath?: string }>(db, 'server-settings')?.backupPath
     ours = await startTestServer({ METADATA_PATH: path.join(dir, 'metadata'), CONFIG_PATH: dir, ...env }, db)
+    // Ours keeps its backups in the test folder (see startTestServer) rather than the official server's.
+    alias(theirBackups, ours.ctx.settings().backupPath, 'backup folder')
 
     const list = async (lib: string) => json(await theirs('GET', `/api/libraries/${lib}/items?minified=0`)).results as any[]
     const books = await list(details!.bookLibraryId)

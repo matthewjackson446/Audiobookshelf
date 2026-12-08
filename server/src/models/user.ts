@@ -104,6 +104,12 @@ function fromRow(row: UserRow | undefined): User | null {
   }
 }
 
+/**
+ * Users whose last request used an access token with no expiry. Upstream keeps the flag on its cached user object,
+ * so every response about that user carries it until a request with an expiring token clears it.
+ */
+export const oldTokenUsers = new Set<string>()
+
 export const users = {
   byId(db: Db, id: string): User | null {
     return fromRow(db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined)
@@ -245,7 +251,7 @@ export function userToJSONForBrowser(db: Db, u: User, opts: { hideRootToken?: bo
     email: u.email,
     type: u.type,
     token: u.type === 'root' && opts.hideRootToken ? '' : u.token,
-    isOldToken: u.isOldToken,
+    isOldToken: u.isOldToken ?? (oldTokenUsers.has(u.id) || undefined),
     mediaProgress: getMediaProgressForUser(db, u.id).map(toOldMediaProgress),
     seriesHideFromContinueListening: [...(u.extraData?.seriesHideFromContinueListening ?? [])],
     bookmarks: u.bookmarks.map((b) => ({ ...b })),

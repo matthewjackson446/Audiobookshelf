@@ -4,7 +4,7 @@ import type { Db } from '../db/index.js'
 import { getServerSettings, saveServerSettings } from '../db/settings.js'
 import { fromDbDate, toDbDate } from '../db/values.js'
 import { apiKeys } from '../models/apiKey.js'
-import { users, type User } from '../models/user.js'
+import { oldTokenUsers, users, type User } from '../models/user.js'
 
 /**
  * Access tokens, refresh tokens with rotation, and API keys, signed with the same secret and claims as the official
@@ -127,7 +127,10 @@ export class TokenManager {
     const user = users.byIdOrOldId(this.db, payload.userId)
     if (!user) return { error: 'Invalid token' }
     if (!user.isActive) return { error: 'Invalid user' }
-    if (!payload.exp) user.isOldToken = true
+    if (!payload.exp) {
+      user.isOldToken = true
+      oldTokenUsers.add(user.id)
+    } else oldTokenUsers.delete(user.id)
     return { user }
   }
 
