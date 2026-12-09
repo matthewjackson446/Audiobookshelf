@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
@@ -79,6 +80,10 @@ class ShelfPlayer(private val context: Context) {
   var onControlsChanged: (() -> Unit)? = null
   private var error: String? = null
   private var ended = false
+  /** The book was opened again after its stream failed, and hasn't played since: don't keep trying. */
+  private var reopened = false
+  /** A book is being started off the main thread: another play mustn't start a second one. */
+  private var resuming = false
 
   // Settings sent by the page (and saved, for when the service runs without it).
   var skipBack = prefs.getInt("skipBack", 10)
@@ -111,6 +116,7 @@ class ShelfPlayer(private val context: Context) {
     exo.addListener(object : Player.Listener {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
         lastTick = SystemClock.elapsedRealtime()
+        if (isPlaying) reopened = false
         if (!isPlaying && !exo.playWhenReady) {
           // Paused (by the listener, a headphone button or headphones disconnecting): save progress at once.
           prefs.edit().putLong("pausedAt", System.currentTimeMillis()).putString("pausedKey", book?.key).apply()
@@ -130,6 +136,8 @@ class ShelfPlayer(private val context: Context) {
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = report()
 
       override fun onPlayerError(e: PlaybackException) {
+        val b = book
+        if (b != null && PlayerRules.reopenAfterError(httpStatus(e), b.streamed, reopened)) return reopen(b)
         error = "The audio could not be played (${e.errorCodeName})."
         report()
       }
@@ -152,6 +160,7 @@ class ShelfPlayer(private val context: Context) {
     args.optString("token").takeIf { it.isNotEmpty() }?.let { setToken(it, server) }
     args.optString("deviceId").takeIf { it.isNotEmpty() }?.let { prefs.edit().putString("deviceId", it).apply() }
     settings(args.optJSONObject("settings"))
+    reopened = false
     val session = args.optJSONObject("session")
     val downloadKey = args.optString("download").takeIf { it.isNotEmpty() }
     val b = if (session != null && !session.optString("id").startsWith("local:")) bookFromSession(session, server, args.optString("cover").ifEmpty { null }, downloadKey)
@@ -206,7 +215,7 @@ class ShelfPlayer(private val context: Context) {
   }
 
   fun play() {
-    if (book == null) return
+    if (book == null) return resumeAfterRestart()
     if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
     if (!exo.playWhenReady) rewindForPause()
     if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
@@ -302,11 +311,61 @@ class ShelfPlayer(private val context: Context) {
 
   fun release() {
     closeSession()
+    // The page may still show the book: tell it the player has gone, so its play button starts it again.
+    if (book != null) ShelfPlugin.page("nativeState(${JSONObject().put("loaded", false).put("released", true)})")
+    book = null
     main.removeCallbacksAndMessages(null)
     listenForShake(false)
     enhancer?.release()
     exo.release()
     if (current == this) current = null
+  }
+
+  // ---- When the player or the server forgot the book ----
+
+  /**
+   * Play with nothing loaded: Android stopped the service while the book sat paused (Media3 lets it leave the
+   * foreground after a while), so this is a new player, but the page still shows the book. Start the last book
+   * again from the server's progress, going back a little as after any long pause.
+   */
+  private fun resumeAfterRestart() {
+    if (resuming) return
+    resuming = true
+    io.execute {
+      try {
+        if (!resumeLast()) main.post { fail("Nothing to resume. Open the book again to play it.") }
+      } finally {
+        main.post { resuming = false }
+      }
+    }
+  }
+
+  /**
+   * The stream failed with an HTTP error: the server closed the listening session (it closes sessions left idle
+   * for 36 hours, and forgets them all when it restarts) or the token in the stream's requests ran out. Open a new
+   * session and carry on from the same place.
+   */
+  private fun reopen(b: Book) {
+    reopened = true
+    val at = time()
+    val play = exo.playWhenReady
+    io.execute {
+      val prepared = prepareItem(b.itemId, b.episodeId, b.cover, at)
+      main.post {
+        if (book !== b) return@post // something else started meanwhile
+        if (prepared == null) return@post fail("The audio could not be played: the server can't be reached.")
+        start(prepared.first, at, play, exo.playbackParameters.speed.toDouble(), boost)
+      }
+    }
+  }
+
+  private fun httpStatus(e: Throwable): Int? {
+    var c: Throwable? = e
+    while (c != null) {
+      if (c is HttpDataSource.InvalidResponseCodeException) return c.responseCode
+      c = c.cause
+    }
+    return null
   }
 
   // ---- Going back a little after a pause ----
@@ -548,7 +607,10 @@ class ShelfPlayer(private val context: Context) {
     val episodeId = last.optString("episodeId").takeIf { it.isNotEmpty() && it != "null" }
     val cover = last.optString("cover").takeIf { it.isNotEmpty() && it != "null" }
     val (b, startAt) = prepareItem(itemId, episodeId, cover, last.optDouble("time", 0.0)) ?: return false
-    main.post { start(b, startAt, true, prefs.getFloat("rate", 1f).toDouble(), 1.0) }
+    main.post {
+      start(b, startAt, true, prefs.getFloat("rate", 1f).toDouble(), 1.0)
+      rewindForPause()
+    }
     return true
   }
 
