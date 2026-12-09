@@ -53,9 +53,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
     private val SPEED = SessionCommand("shelf.speed", Bundle.EMPTY)
     private val SLEEP = SessionCommand("shelf.sleep", Bundle.EMPTY)
     private val BOOKMARK = SessionCommand("shelf.bookmark", Bundle.EMPTY)
-    private val SPEEDS = listOf(1.0, 1.25, 1.5, 1.75, 2.0, 0.8)
     /** Sleep timer steps in minutes; -1 is the end of the chapter. */
-    private val SLEEPS = listOf(15, 30, 60, -1)
 
     private fun b64(s: String) = Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP or Base64.URL_SAFE).trimEnd('=')
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -98,22 +96,20 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
     session?.setMediaButtonPreferences(buttons())
   }
 
-  private fun formatRate(r: Double) = (if (r % 1.0 == 0.0) "%.0f" else if ((r * 10) % 1.0 == 0.0) "%.1f" else "%.2f").format(r) + "×"
+  private fun formatRate(r: Double) = PlayerRules.formatRate(r)
 
   override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
     when (command.customAction) {
       SPEED.customAction -> {
-        val now = shelf.exo.playbackParameters.speed.toDouble()
-        val i = SPEEDS.indexOfFirst { Math.abs(it - now) < 0.01 }
-        shelf.setRate(SPEEDS[(i + 1) % SPEEDS.size])
+        shelf.setRate(PlayerRules.nextSpeed(shelf.exo.playbackParameters.speed.toDouble()))
       }
       SLEEP.customAction -> {
         // Off → 15 → 30 → 60 minutes → end of chapter → off.
-        sleepStep = if (shelf.sleepLabel() == null) 0 else sleepStep + 1
+        sleepStep = PlayerRules.nextSleepStep(sleepStep, shelf.sleepLabel() != null)
         when {
-          sleepStep >= SLEEPS.size -> { sleepStep = -1; shelf.setSleep(null, false) }
-          SLEEPS[sleepStep] < 0 -> shelf.setSleep(null, true)
-          else -> shelf.setSleep(SLEEPS[sleepStep].toDouble(), false)
+          sleepStep < 0 -> shelf.setSleep(null, false)
+          PlayerRules.SLEEPS[sleepStep] < 0 -> shelf.setSleep(null, true)
+          else -> shelf.setSleep(PlayerRules.SLEEPS[sleepStep].toDouble(), false)
         }
       }
       BOOKMARK.customAction -> bookmark()
@@ -176,7 +172,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
     io.execute {
       try {
         val target = when {
-          item.mediaId.startsWith("item:") -> item.mediaId.removePrefix("item:").split(":").let { it[0] to it.getOrNull(1) }
+          item.mediaId.startsWith("item:") -> PlayerRules.parseItemId(item.mediaId)
           else -> item.requestMetadata.searchQuery?.trim()?.takeIf { it.isNotEmpty() }?.let { bestMatch(it) }
         }
         val prepared = if (target != null) shelf.prepareItem(target.first, target.second, null) else null

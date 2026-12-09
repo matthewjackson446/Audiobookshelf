@@ -10,8 +10,8 @@ import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * The player as the media session shows it on the lock screen, in the notification and in the car: the current
- * chapter is the title (with the book and author beneath), and the position, length and seek bar are the
+ * The player as the media session shows it on the lock screen, in the notification and in the car: the book is
+ * the title with the current chapter beneath, and the position, length and seek bar are the
  * chapter's, as audiobook players do; a whole book's seek bar is too coarse to use. Next and previous (headphone
  * and car buttons) skip back and forward by the page's skip lengths, and play applies [ShelfPlayer]'s rewind.
  * Books without chapters show as one.
@@ -49,15 +49,13 @@ class ChapterPlayer(private val exo: Player, private val shelf: ShelfPlayer) : F
 
   override fun getMediaMetadata(): MediaMetadata {
     val b = shelf.book ?: return super.getMediaMetadata()
-    val ch = chapter
-    val chTitle = ch?.title?.ifEmpty { null }
-    // The book is the title with the chapter under it. Android Auto shows the display title and
-    // display subtitle; the phone's media controls show the title and artist.
+    val n = PlayerRules.nowPlaying(b.title, b.author, chapter?.title)
+    // Android Auto shows the display title and display subtitle; the phone's media controls show the title and artist.
     return super.getMediaMetadata().buildUpon()
-      .setTitle(b.title)
-      .setDisplayTitle(b.title)
-      .setSubtitle(chTitle ?: b.author)
-      .setArtist(if (chTitle != null) listOf(chTitle, b.author).filter { it.isNotEmpty() }.joinToString(" · ") else b.author)
+      .setTitle(n.title)
+      .setDisplayTitle(n.title)
+      .setSubtitle(n.subtitle)
+      .setArtist(n.artist)
       .setAlbumTitle(b.title)
       .build()
   }
