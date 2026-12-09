@@ -50,10 +50,14 @@ class ChapterPlayer(private val exo: Player, private val shelf: ShelfPlayer) : F
   override fun getMediaMetadata(): MediaMetadata {
     val b = shelf.book ?: return super.getMediaMetadata()
     val ch = chapter
+    val chTitle = ch?.title?.ifEmpty { null }
+    // The book is the title with the chapter under it. Android Auto shows the display title and
+    // display subtitle; the phone's media controls show the title and artist.
     return super.getMediaMetadata().buildUpon()
-      .setTitle(ch?.title?.ifEmpty { null } ?: b.title)
-      .setDisplayTitle(ch?.title?.ifEmpty { null } ?: b.title)
-      .setArtist(if (ch != null) listOf(b.title, b.author).filter { it.isNotEmpty() }.joinToString(" · ") else b.author)
+      .setTitle(b.title)
+      .setDisplayTitle(b.title)
+      .setSubtitle(chTitle ?: b.author)
+      .setArtist(if (chTitle != null) listOf(chTitle, b.author).filter { it.isNotEmpty() }.joinToString(" · ") else b.author)
       .setAlbumTitle(b.title)
       .build()
   }
