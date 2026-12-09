@@ -629,6 +629,13 @@ export const usePlayer = defineStore('player', () => {
     if (!native()) return
     const s = session.value
     if (!st.loaded) {
+      if (st.released && s) {
+        // Keep the book up: its play button asks the app's player to start it again (ShelfPlayer.play).
+        playing.value = false
+        loading.value = false
+        sleep.value = null
+        return
+      }
       if (st.error && loading.value) error.value = st.error
       // Stopped from the notification, or the app's player was shut down: nothing is playing any more.
       if (s && !loading.value) {

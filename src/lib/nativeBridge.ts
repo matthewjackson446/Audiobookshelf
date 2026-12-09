@@ -35,6 +35,8 @@ export interface NativeState {
   sleep?: number | null
   sleepChapter?: boolean
   error?: string | null
+  /** Android stopped the player while the book sat paused in the background: play starts it again. */
+  released?: boolean
 }
 
 /** A download's progress, from Downloader.kt. */

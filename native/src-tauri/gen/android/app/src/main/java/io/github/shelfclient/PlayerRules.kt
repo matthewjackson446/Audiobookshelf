@@ -28,6 +28,8 @@ class Book(
 ) {
   val isLocal get() = sessionId.startsWith("local:")
   val key get() = if (episodeId != null) "$itemId:$episodeId" else itemId
+  /** Plays from the server's session rather than from files on the phone. */
+  val streamed get() = !isLocal && tracks.any { !it.uri.startsWith("file:") }
   fun chapterAt(time: Double) = chapters.firstOrNull { time >= it.start && time < it.end }
 }
 
@@ -50,6 +52,14 @@ object PlayerRules {
   /** Where to resume after going [back] seconds from [now]: never before the chapter's start or the book's. */
   fun rewindTarget(now: Double, back: Double, chapterStart: Double?) =
     maxOf(now - back, minOf(chapterStart ?: 0.0, now), 0.0)
+
+  /**
+   * After the stream failed with this HTTP status, open a new session on the server and carry on: the old one is
+   * gone (404, or 400/403/410 from servers that answer differently) or the token in its requests expired (401).
+   * Only once until it plays again, so a server that keeps refusing ends in an error rather than a loop.
+   */
+  fun reopenAfterError(status: Int?, streamed: Boolean, alreadyReopened: Boolean) =
+    streamed && !alreadyReopened && status in setOf(400, 401, 403, 404, 410)
 
   /** Progress is synced first after 20 s of listening, then every 10 s, as the official apps do. */
   fun syncDue(listened: Double, syncedBefore: Boolean) = listened >= (if (syncedBefore) 10 else 20)

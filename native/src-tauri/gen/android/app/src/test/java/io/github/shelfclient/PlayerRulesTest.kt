@@ -200,6 +200,27 @@ class PlayerRulesTest {
     assertFalse(book().isLocal)
   }
 
+  @Test fun streamedBooksPlayFromTheServer() {
+    fun withTracks(vararg uris: String, sessionId: String = "s1") =
+      Book(sessionId, "li1", null, "T", "A", null, 60.0, uris.mapIndexed { i, u -> Track(i, 0.0, 30.0, u) }, emptyList(), null, null)
+    assertTrue(withTracks("https://shelf.example/public/session/s1/track/1").streamed)
+    assertFalse(withTracks("file:///data/1", "file:///data/2").streamed)
+    assertFalse(withTracks("file:///data/1", sessionId = "local:li1").streamed)
+  }
+
+  // ---- A stream that fails ----
+
+  @Test fun aClosedSessionIsOpenedAgainOnce() {
+    for (status in listOf(400, 401, 403, 404, 410)) assertTrue("$status", PlayerRules.reopenAfterError(status, streamed = true, alreadyReopened = false))
+    assertFalse(PlayerRules.reopenAfterError(404, streamed = true, alreadyReopened = true))
+  }
+
+  @Test fun otherFailuresAreNotRetried() {
+    assertFalse(PlayerRules.reopenAfterError(404, streamed = false, alreadyReopened = false)) // a download
+    assertFalse(PlayerRules.reopenAfterError(500, streamed = true, alreadyReopened = false))
+    assertFalse(PlayerRules.reopenAfterError(null, streamed = true, alreadyReopened = false)) // no connection, bad file
+  }
+
   @Test fun carItemIds() {
     assertEquals("li1" to null, PlayerRules.parseItemId("item:li1"))
     assertEquals("li1" to "ep1", PlayerRules.parseItemId("item:li1:ep1"))
