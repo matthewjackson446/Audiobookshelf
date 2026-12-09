@@ -71,6 +71,10 @@ jobs:
       - run: npm ci
       # Debug-signed, phones only (arm64): enough to check it builds and to try it out.
       - run: npx tauri android build --apk --target aarch64
+      # The native player's rules (sync, rewind, sleep timer, what the lock screen and car show), on the JVM.
+      - name: Native unit tests
+        working-directory: native/src-tauri/gen/android
+        run: chmod +x gradlew && ./gradlew :app:testUniversalDebugUnitTest --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: Shelf-android-apk

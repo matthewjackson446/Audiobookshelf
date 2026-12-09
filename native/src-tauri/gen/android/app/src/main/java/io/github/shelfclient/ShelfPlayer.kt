@@ -36,34 +36,6 @@ import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
-/** One audio file of a book: where it starts in the book, and where it is. */
-class Track(val index: Int, val startOffset: Double, val duration: Double, val uri: String)
-
-class Chapter(val title: String, val start: Double, val end: Double)
-
-/**
- * What is loaded: a listening session on the server (or a local one for a download played offline), its files
- * and chapters. [session] is the session as the server sent it, so the page can pick it up after the service
- * started it on its own (resuming from headphones with the app closed).
- */
-class Book(
-  val sessionId: String,
-  val itemId: String,
-  val episodeId: String?,
-  val title: String,
-  val author: String,
-  val cover: String?,
-  val duration: Double,
-  val tracks: List<Track>,
-  val chapters: List<Chapter>,
-  val session: JSONObject?,
-  val downloadKey: String?
-) {
-  val isLocal get() = sessionId.startsWith("local:")
-  val key get() = if (episodeId != null) "$itemId:$episodeId" else itemId
-  fun chapterAt(time: Double) = chapters.firstOrNull { time >= it.start && time < it.end }
-}
-
 /**
  * Shelf's audio player on Android: ExoPlayer, run by [PlaybackService], driven by the page through
  * [ShelfPlugin.player] and reporting back through `window.shelfDesktop.nativeState`.
@@ -84,12 +56,7 @@ class ShelfPlayer(private val context: Context) {
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Seconds to go back when resuming after a pause this many seconds long (as the page's resumeRewind). */
-    fun resumeRewind(pausedFor: Double) = when {
-      pausedFor < 10 -> 0.0
-      pausedFor < 5 * 60 -> 3.0
-      pausedFor < 60 * 60 -> 10.0
-      else -> 30.0
-    }
+    fun resumeRewind(pausedFor: Double) = PlayerRules.resumeRewind(pausedFor)
 
     fun downloadsDir(context: Context) = File(context.filesDir, "downloads")
   }
@@ -310,16 +277,11 @@ class ShelfPlayer(private val context: Context) {
   }
 
   /** The sleep timer as the car's button shows it, or null when it's off. */
-  fun sleepLabel(): String? = when {
-    sleepAt != null -> "Sleep: end of chapter"
-    sleepLeft != null -> "Sleep: ${(sleepLength / 60).toInt()} min"
-    else -> null
-  }
+  fun sleepLabel(): String? = PlayerRules.sleepLabel(sleepLeft, sleepAt, sleepLength)
 
   /** A shake near the end: the timer starts again at its length, or 10 minutes for "end of chapter". */
   fun extendSleep() {
-    if (sleepLeft == null && sleepAt == null) return
-    sleepLeft = if (sleepLeft != null && sleepLength > 0) sleepLength else 10 * 60.0
+    sleepLeft = PlayerRules.extendedSleep(sleepLeft, sleepAt, sleepLength) ?: return
     sleepAt = null
     exo.volume = 1f
     buzz()
@@ -357,8 +319,7 @@ class ShelfPlayer(private val context: Context) {
     val back = resumeRewind((System.currentTimeMillis() - at) / 1000.0)
     if (back == 0.0) return
     val now = time()
-    val chapterStart = b.chapterAt(now)?.start ?: 0.0
-    seek(maxOf(now - back, minOf(chapterStart, now), 0.0))
+    seek(PlayerRules.rewindTarget(now, back, b.chapterAt(now)?.start))
   }
 
   // ---- Every second: listening time, sync, sleep timer, the page ----
@@ -371,21 +332,21 @@ class ShelfPlayer(private val context: Context) {
     listened += played
     sleepLeft?.let { sleepLeft = it - played }
     checkSleep()
-    if (listened >= (if (lastSyncTime > 0) 10 else 20)) sync()
+    if (PlayerRules.syncDue(listened, lastSyncTime > 0)) sync()
     player.chapterMaybeChanged()
     if (exo.isPlaying) report()
     if (b.isLocal || exo.isPlaying) saveLast()
   }
 
   private fun sleepRemaining(): Double? =
-    sleepLeft ?: sleepAt?.let { (it - time()) / exo.playbackParameters.speed }
+    PlayerRules.sleepRemaining(sleepLeft, sleepAt, time(), exo.playbackParameters.speed.toDouble())
 
   private fun checkSleep() {
     val remaining = sleepRemaining() ?: return listenForShake(false)
     // Fade out over the last 10 seconds, then pause.
-    exo.volume = (remaining / 10).coerceIn(0.0, 1.0).toFloat()
+    exo.volume = PlayerRules.sleepVolume(remaining)
     listenForShake(shakeToExtend && exo.isPlaying && remaining <= 60)
-    if (remaining <= 0.5) {
+    if (PlayerRules.sleepExpired(remaining)) {
       sleepLeft = null
       sleepAt = null
       pause()
@@ -471,7 +432,7 @@ class ShelfPlayer(private val context: Context) {
     lastSyncTime = time
     saveLast()
     if (b.isLocal) return savePending(b, time)
-    val body = JSONObject().put("currentTime", time).put("timeListened", seconds).put("duration", b.duration)
+    val body = PlayerRules.syncBody(time, seconds, b.duration)
     val server = server() ?: return
     io.execute {
       try {
@@ -502,10 +463,7 @@ class ShelfPlayer(private val context: Context) {
 
   private fun savePending(b: Book, time: Double) {
     synchronized(prefs) {
-      val all = JSONObject(prefs.getString("pending", "{}")!!)
-      all.put(b.key, JSONObject().put("itemId", b.itemId).put("episodeId", b.episodeId ?: JSONObject.NULL)
-        .put("currentTime", time).put("duration", b.duration).put("isFinished", ended).put("lastUpdate", System.currentTimeMillis()))
-      prefs.edit().putString("pending", all.toString()).apply()
+      prefs.edit().putString("pending", PlayerRules.addPending(prefs.getString("pending", null), b, time, ended, System.currentTimeMillis())).apply()
     }
   }
 
@@ -547,11 +505,7 @@ class ShelfPlayer(private val context: Context) {
       val index = t.optInt("index", 1)
       val contentUrl = t.optString("contentUrl")
       val downloaded = downloadKey?.let { downloadedFile(it, index) }
-      val uri = when {
-        downloaded != null -> Uri.fromFile(downloaded).toString()
-        contentUrl.startsWith("/hls") -> server + contentUrl
-        else -> "$server/public/session/$id/track/$index"
-      }
+      val uri = PlayerRules.trackUri(server, id, index, contentUrl, downloaded?.let { Uri.fromFile(it).toString() })
       Track(index, t.optDouble("startOffset", 0.0), t.optDouble("duration", 0.0), uri)
     }
     return Book(
@@ -626,8 +580,3 @@ class ShelfPlayer(private val context: Context) {
   fun startPrepared(prepared: Pair<Book, Double>) =
     start(prepared.first, prepared.second, true, prefs.getFloat("rate", 1f).toDouble(), 1.0)
 }
-
-fun jsonList(a: JSONArray?): List<JSONObject> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
-
-/** A download key as a folder name. */
-fun safe(key: String) = key.replace(Regex("[^A-Za-z0-9._-]"), "_")

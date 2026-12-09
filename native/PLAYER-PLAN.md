@@ -3,7 +3,12 @@
 The goal is for Shelf's Android app to behave like Audible or Spotify in the hand, on the lock screen, with
 headphones and in the car. Windows is unchanged unless a step says otherwise.
 
-## Where it stands (v0.3.1, plus the uncommitted headphones fix)
+**Status (2026-12-09): finished.** Every step below is built and released: stage 1 in v0.3.2, the native player in
+v0.4.0 and v0.4.1, the widget in v0.4.2, and Android Auto in v0.5.0, with the book title above the chapter in v0.5.1
+(checked in a real car). The native player's rules have unit tests (see Testing). Still to try in the car: voice play
+and covers in its lists.
+
+## Where it stood at the start (v0.3.1)
 
 - The audio plays in the WebView (`src/stores/player.ts`, an `<audio>` element).
 - `PlaybackService.kt` copies the page's state into Android's media session, which drives the notification, the
@@ -23,7 +28,7 @@ page. Three of the features below need the audio to play natively instead. That 
 
 These are small, and each works with the player as it is.
 
-1. **Headphones disconnect → pause.** Done and tested on the emulator; not committed.
+1. **Headphones disconnect → pause.** Done.
 2. **Rewind a little on resume.** After a pause, resume from slightly earlier, depending on how long playback was
    paused:
 
@@ -58,7 +63,7 @@ These are small, and each works with the player as it is.
 
 ## Stage 2: native playback on Android (release v0.4.0)
 
-**Status:** built and tested on the emulator; not committed. Tested: play, pause, seek, speed, the sleep timer and
+**Status:** released in v0.4.0. Tested on the emulator: play, pause, seek, speed, the sleep timer and
 shake, chapters in the notification, progress sync, finishing a book, downloads into the app's storage, offline play
 from them, moving an older download over, resuming from a headphone button with the app closed, and the page picking
 up playback when it opens.
@@ -109,9 +114,9 @@ What this makes possible:
 8. **Volume boost, natively:** Android's `LoudnessEnhancer`, if stage 1's Web Audio version had problems.
 9. **Home screen widget.** Cover, title, play/pause and the two skips, updated from the native player. It works
    when the app is closed.
-   Built (designed in Shelf.pen, "Android · Widgets"): 4×1 by default, 4×2 when made taller, and "Continue
-   listening" with the last book when nothing is loaded. Tested on the emulator, including starting a book from the
-   widget with the app closed; not committed. Covers are fetched with the saved token, which the e2e books (no
+   Released in v0.4.2 (designed in Shelf.pen, "Android · Widgets"): 4×1 by default, 4×2 when made taller, and
+   "Continue listening" with the last book when nothing is loaded. Tested on the emulator, including starting a book
+   from the widget with the app closed. Covers are fetched with the saved token, which the e2e books (no
    covers) couldn't test.
 10. **Android Auto.**
    - A `MediaLibraryService` gives the car a browse tree: Continue Listening, Downloads, then each library's
@@ -123,7 +128,7 @@ What this makes possible:
      "unknown sources" is turned on in Android Auto's developer settings. That works for you, but other people
      would have to do the same.
 
-   Built (designed in Shelf.pen, "Android Auto · …"); not committed. `PlaybackService` is now a
+   Released in v0.5.0 (designed in Shelf.pen, "Android Auto · …"). `PlaybackService` is now a
    `MediaLibraryService`, and `ShelfLibrary` holds the browse tree and the car's buttons:
    - Tabs: Continue (a grid, with progress), Downloads, and Library. Library lists each library's Recently added,
      Series, Authors, Discover and Collections; a podcast library lists its shows, then their episodes.
@@ -132,8 +137,10 @@ What this makes possible:
      or 60 minutes, end of chapter, off) and bookmark (books only).
    - Signed out, or the server out of reach: a line saying so, and Downloads still play.
    - Tested on an Android Automotive emulator against the e2e server: browsing, playing books and episodes, speed,
-     sleep, bookmark (saved on the server) and search. Not tested: voice play (the emulator has no Assistant), Auto
-     on a phone in a real car, and covers (the e2e books have none).
+     sleep, bookmark (saved on the server) and search; and with a phone in a real car. Not tested yet: voice play
+     (the emulator has no Assistant) and covers (the e2e books have none).
+   - v0.5.1: the player shows the book as the title with the chapter under it (before, the car showed only the
+     chapter). The phone's media controls show the book, then chapter · author.
    - Fixed on the way: starting a podcast episode from the native side used the wrong server address, so resuming
      an episode with the app closed failed too.
 
@@ -160,8 +167,11 @@ Each release goes through the usual route: tested on the emulator, PR to main, C
   a shake.
 - **Your phone:** stage 1's volume boost and stage 2's background playback need a check on a real phone with the
   screen off, because Samsung's battery management is stricter than the emulator's.
-- **Automated tests:** the e2e playback tests cover the web player; the native player gets its own unit tests
-  for the sync and resume logic.
+- **Automated tests:** the e2e playback tests cover the web player. The native player's rules live in
+  `PlayerRules.kt`, apart from Android, with JVM unit tests in `app/src/test` (`PlayerRulesTest`): rewind on resume,
+  when to sync, pending progress, the sleep timer and shake, the car's speed and sleep buttons, what the lock
+  screen and car show, and where tracks stream from. CI runs them in the Android job
+  (`./gradlew :app:testUniversalDebugUnitTest` in `native/src-tauri/gen/android`).
 
 ## Decisions
 
