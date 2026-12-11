@@ -29,7 +29,7 @@ test('queue: add a book, see it in Up next', async ({ page }) => {
   await expect(page.getByRole('dialog').getByText('Quiet Rivers')).toBeVisible()
 })
 
-test('finishing a book offers the next in the series, even one finished before', async ({ page }) => {
+test('finishing a book offers the next in the series, even one finished before, to play or download', async ({ page }) => {
   // Listening to a series again: the next book is still marked finished from the first time.
   const first = await itemByTitle('The First Lantern')
   const second = await itemByTitle('The Second Lantern')
@@ -48,6 +48,9 @@ test('finishing a book offers the next in the series, even one finished before',
     }
     const upNext = page.locator('footer div').filter({ hasText: 'Up next in the series:' }).first()
     await expect(upNext).toContainText('The Second Lantern', { timeout: 30_000 })
+    // It can be downloaded from there, to play offline.
+    await upNext.getByRole('button', { name: /^Download for offline/ }).click()
+    await expect(upNext.getByRole('button', { name: /^Downloaded/ })).toBeVisible({ timeout: 30_000 })
     await expect.poll(async () => (await progressOf(first.id))?.isFinished, { timeout: 15_000 }).toBe(true)
   } finally {
     await resetProgress(first.id)

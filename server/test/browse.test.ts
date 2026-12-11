@@ -110,6 +110,29 @@ describe('browse', () => {
     expect(byId['continue-series'].entities.map((e: any) => e.media.metadata.title)).toEqual(['The Second Lantern'])
   })
 
+  it('continues a series from the book after the one finished last, even when listening again', async () => {
+    const me = (await get('/api/me')).json()
+    const cycleId = s.db.prepare("SELECT id FROM series WHERE name = 'The Lantern Cycle'").pluck().get() as string
+    const third = lib.book({ title: 'The Third Lantern', series: [[cycleId, '3']] })
+    const shelf = async () =>
+      ((await get(`/api/libraries/${lib.libraryId}/personalized`)).json() as any[]).find((sh) => sh.id === 'continue-series')?.entities.map((e: any) => e.media.metadata.title)
+    // The whole series was finished before; now book 1 is finished again. Upstream shows nothing (or the last book).
+    lib.progress(me.id, books.second!, { isFinished: true })
+    lib.progress(me.id, third, { isFinished: true })
+    lib.progress(me.id, books.first!, { isFinished: true })
+    expect(await shelf()).toEqual(['The Second Lantern'])
+  })
+
+  it('continues a series with a skipped book once its last book is finished', async () => {
+    const me = (await get('/api/me')).json()
+    const cycleId = s.db.prepare("SELECT id FROM series WHERE name = 'The Lantern Cycle'").pluck().get() as string
+    const third = lib.book({ title: 'The Third Lantern', series: [[cycleId, '3']] })
+    lib.progress(me.id, books.first!, { isFinished: true })
+    lib.progress(me.id, third, { isFinished: true })
+    const shelves = (await get(`/api/libraries/${lib.libraryId}/personalized`)).json() as any[]
+    expect(shelves.find((sh) => sh.id === 'continue-series').entities.map((e: any) => e.media.metadata.title)).toEqual(['The Second Lantern'])
+  })
+
   it('resizes covers with sharp and serves them from the cache', async () => {
     const cover = path.join(dir, 'cover.png')
     await sharp({ create: { width: 800, height: 600, channels: 3, background: '#336699' } }).png().toFile(cover)

@@ -115,50 +115,50 @@ function recentlyAdded(db: Db, library: LibraryRow, user: User, limit: number, o
   return { items, count }
 }
 
-/** Upstream's getContinueSeriesLibraryItems. */
+/**
+ * Upstream's getContinueSeriesLibraryItems, with one deliberate difference: the book shown is the one after the
+ * book finished most recently, even if it was finished before. Upstream shows the earliest unfinished book, so
+ * listening to a series again showed its last book (every book in between still finished from the first time).
+ * When nothing follows that book, upstream's pick is used (an unfinished book that was skipped).
+ */
 function continueSeries(db: Db, library: LibraryRow, user: User, limit: number, o: Opts) {
   const onlyLater = !!librarySettings(library).onlyShowLaterBooksInContinueSeries
-  const maxSequence = `(SELECT CAST(max(bs.sequence) as FLOAT) FROM bookSeries bs, mediaProgresses mp WHERE mp.mediaItemId = bs.bookId AND mp.isFinished = 1 AND mp.userId = @userId AND bs.seriesId = s.id)`
-  let notFinished = `SELECT count(*) FROM bookSeries bs LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = bs.bookId AND mp.userId = @userId WHERE bs.seriesId = s.id AND (mp.isFinished = 0 OR mp.isFinished IS NULL)`
-  if (onlyLater) notFinished += ` AND CAST(bs.sequence as FLOAT) > ${maxSequence}`
   const hidden = user.extraData?.seriesHideFromContinueListening || []
   const hiddenParams = Object.fromEntries(hidden.map((id, i) => [`h${i}`, id]))
   const where = `${hidden.length ? `s.id NOT IN (${hidden.map((_, i) => `@h${i}`).join(', ')}) AND ` : ''}s.libraryId = @libraryId
     AND (SELECT count(*) FROM mediaProgresses mp, bookSeries bs WHERE bs.seriesId = s.id AND mp.mediaItemId = bs.bookId AND mp.userId = @userId AND mp.isFinished = 1) >= 1
-    AND (${notFinished}) >= 1
     AND (SELECT count(*) FROM mediaProgresses mp, bookSeries bs WHERE mp.mediaItemId = bs.bookId AND mp.userId = @userId AND bs.seriesId = s.id AND mp.isFinished = 0 AND mp.currentTime > 0) = 0`
   const named = { userId: user.id, libraryId: library.id, ...hiddenParams }
-  const count = db.prepare(`SELECT count(DISTINCT s.id) FROM series s WHERE ${where}`).pluck().get(named) as number
   const series = db
     .prepare(
       `SELECT s.*, (SELECT max(mp.updatedAt) FROM bookSeries bs, mediaProgresses mp WHERE mp.mediaItemId = bs.bookId AND mp.userId = @userId AND bs.seriesId = s.id) AS recent_progress
-       ${onlyLater ? `, ${maxSequence} AS maxSequence` : ''}
-       FROM series s WHERE ${where} ORDER BY recent_progress DESC, s.rowid DESC LIMIT @limit`
+       FROM series s WHERE ${where} ORDER BY recent_progress DESC, s.rowid DESC`
     )
-    .all({ ...named, limit }) as (SeriesRow & { maxSequence?: number | null })[]
+    .all(named) as SeriesRow[]
 
   const perm = mediaPermissionWhere(user, 'b')
-  const picks: { itemId: string; series: SeriesRow; sequence: string | null }[] = []
+  const booksOf = db.prepare(
+    `SELECT bs.sequence, li.id AS itemId, mp.isFinished, IFNULL(mp.finishedAt, mp.updatedAt) AS finishedAt FROM bookSeries bs
+     JOIN books b ON b.id = bs.bookId
+     LEFT JOIN libraryItems li ON li.mediaId = b.id
+     LEFT JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = ? AND mp.mediaItemType = 'book'
+     WHERE bs.seriesId = ?${perm.sql.map((c) => ` AND ${c}`).join('')}
+     ORDER BY CAST(bs.sequence AS FLOAT) ASC NULLS LAST, bs.rowid`
+  )
+  const all: { itemId: string; series: SeriesRow; sequence: string | null }[] = []
   for (const s of series) {
-    const books = db
-      .prepare(
-        `SELECT bs.bookId, bs.sequence, li.id AS itemId FROM bookSeries bs
-         JOIN books b ON b.id = bs.bookId
-         LEFT JOIN libraryItems li ON li.mediaId = b.id
-         LEFT JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = ? AND mp.mediaItemType = 'book'
-         WHERE bs.seriesId = ? AND (mp.isFinished IS NULL OR mp.isFinished = 0)${perm.sql.map((c) => ` AND ${c}`).join('')}
-         ORDER BY CAST(bs.sequence AS FLOAT) ASC NULLS LAST, bs.rowid`
-      )
-      .all(user.id, s.id, ...perm.params) as { bookId: string; sequence: string | null; itemId: string | null }[]
-    if (!books.length) continue
-    let index = 0
-    if (onlyLater) {
-      index = books.findIndex((b) => Number.parseFloat(b.sequence as string) > (s.maxSequence as number))
-      if (index === -1) continue
+    const books = booksOf.all(user.id, s.id, ...perm.params) as { sequence: string | null; itemId: string | null; isFinished: number | null; finishedAt: string | null }[]
+    const finished = books.filter((b) => b.isFinished)
+    const last = finished.reduce<(typeof books)[number] | null>((a, b) => (!a || String(b.finishedAt ?? '') > String(a.finishedAt ?? '') ? b : a), null)
+    let pick = last ? books[books.indexOf(last) + 1] : undefined
+    if (!pick) {
+      const maxSequence = Math.max(...finished.map((b) => Number.parseFloat(b.sequence as string)))
+      pick = books.find((b) => !b.isFinished && (!onlyLater || Number.parseFloat(b.sequence as string) > maxSequence))
     }
-    const pick = books[index]!
-    if (pick.itemId) picks.push({ itemId: pick.itemId, series: s, sequence: pick.sequence })
+    if (pick?.itemId) all.push({ itemId: pick.itemId, series: s, sequence: pick.sequence })
   }
+  const count = all.length
+  const picks = all.slice(0, limit)
   const items = loadItems(
     db,
     picks.map((p) => p.itemId)

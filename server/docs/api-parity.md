@@ -26,6 +26,10 @@ allowed for in the contract tests, and listed here.
   order. The contract tests compare it as a set.
 - **Open sessions survive restarts.** Upstream loses open sessions on shutdown and closes stale ones nightly; we
   save open sessions with listening time on shutdown and close stale ones hourly.
+- **Continue Series shows the book after the one finished last.** Upstream shows the earliest unfinished book,
+  so listening to a series again (every later book still finished from the first time) showed its last book, or
+  nothing. We show the book after the most recently finished one, finished before or not; when nothing follows
+  it, upstream's pick (a skipped book). `total` counts the series with a book to show.
 - **Session lists tie-break on rowid**, so admin session pages are stable when sort keys tie.
 - **Transcoding runs ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments, segment length and
   playlist; segments come out byte-for-byte the same size.
