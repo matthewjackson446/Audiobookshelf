@@ -608,7 +608,10 @@ export const usePlayer = defineStore('player', () => {
     if (!series) return null
     const books = (await abs.seriesBooks(item.libraryId, series.id)).results
     const i = books.findIndex((b) => b.id === item.id)
-    return books.slice(i + 1).find((b) => hasAudio(b) && !auth.progressFor(b.id)?.isFinished) ?? null
+    if (i < 0) return null
+    // The very next book, even if it was finished before: listening to a series again, every later book is still
+    // marked finished from the first time, and skipping those jumped to the end of the series.
+    return books.slice(i + 1).find((b) => hasAudio(b)) ?? null
   }
 
   /** Settings the app's player uses itself (it saves them, for when it runs with the page closed). */

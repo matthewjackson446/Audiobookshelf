@@ -29,6 +29,32 @@ test('queue: add a book, see it in Up next', async ({ page }) => {
   await expect(page.getByRole('dialog').getByText('Quiet Rivers')).toBeVisible()
 })
 
+test('finishing a book offers the next in the series, even one finished before', async ({ page }) => {
+  // Listening to a series again: the next book is still marked finished from the first time.
+  const first = await itemByTitle('The First Lantern')
+  const second = await itemByTitle('The Second Lantern')
+  await resetProgress(first.id)
+  await resetProgress(second.id)
+  await api(`/api/me/progress/${second.id}`, { method: 'PATCH', body: { isFinished: true } })
+  try {
+    await page.goto(`/item/${first.id}`)
+    await page.locator('main').getByRole('button', { name: /^(Play|Resume)/ }).click()
+    await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+    // Skip forward (30 s a press) to the last seconds of the two-minute book.
+    await page.waitForTimeout(1500) // let the audio load, so the skips aren't lost
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('ArrowRight')
+      await page.waitForTimeout(300)
+    }
+    const upNext = page.locator('footer div').filter({ hasText: 'Up next in the series:' }).first()
+    await expect(upNext).toContainText('The Second Lantern', { timeout: 30_000 })
+    await expect.poll(async () => (await progressOf(first.id))?.isFinished, { timeout: 15_000 }).toBe(true)
+  } finally {
+    await resetProgress(first.id)
+    await resetProgress(second.id)
+  }
+})
+
 test('podcast episodes: mark played, latest episodes', async ({ page }) => {
   const show = await itemByTitle('The Test Show', abs.podcastLibraryId)
   const episodes = (await api(`/api/items/${show.id}?expanded=1`)).media.episodes as { id: string; title: string }[]
