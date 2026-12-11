@@ -7,6 +7,7 @@ import { useAuth } from '@/stores/auth'
 import { BOOSTS, usePlayer } from '@/stores/player'
 import { useQueue } from '@/stores/queue'
 import { useSettings } from '@/stores/settings'
+import DownloadButton from './DownloadButton.vue'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SkipIcon from './SkipIcon.vue'
@@ -166,6 +167,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <p class="text-xs text-ink-500">Finished. Up next in the series</p>
               <p class="truncate font-medium">{{ player.upNext.media.metadata.title }}</p>
             </div>
+            <DownloadButton :item-id="player.upNext.id" compact class="bg-white/6 text-ink-400" />
             <button class="btn-primary h-8 px-4" @click="player.playUpNext()">Play</button>
           </div>
           <p v-if="player.fromDownload" class="text-center text-xs text-accent">{{ player.isLocalSession ? 'Playing offline. Progress uploads when you reconnect.' : 'Playing from your download' }}</p>
@@ -284,6 +286,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="flex flex-1 items-center justify-end gap-2">
           <div v-if="player.upNext" class="flex min-w-0 items-center gap-2 rounded-full bg-white/8 py-1 pr-1 pl-3 text-xs">
             <span class="truncate text-ink-300">Up next: {{ player.upNext.media.metadata.title }}</span>
+            <DownloadButton :item-id="player.upNext.id" compact class="h-7! w-7! text-ink-400" />
             <button class="btn-primary h-7 px-3 text-xs" @click="player.playUpNext()">Play</button>
           </div>
           <button v-if="!isEpisode" class="tool" @click="player.addBookmark()"><Icon name="bookmarkPlus" class="h-4 w-4" />Bookmark</button>

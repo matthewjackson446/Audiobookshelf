@@ -5,6 +5,7 @@ import { formatDuration, formatTime } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { usePlayer } from '@/stores/player'
 import { useSettings } from '@/stores/settings'
+import DownloadButton from './DownloadButton.vue'
 import Icon from './Icon.vue'
 import Scrubber from './Scrubber.vue'
 import SkipIcon from './SkipIcon.vue'
@@ -61,6 +62,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <div v-if="player.upNext" class="flex items-center gap-3 border-b border-ink-800 px-4 py-2 text-sm">
       <span class="text-ink-500">Finished. Up next in the series:</span>
       <span class="min-w-0 flex-1 truncate font-medium">{{ player.upNext.media.metadata.title }}</span>
+      <DownloadButton :item-id="player.upNext.id" compact class="text-ink-400" />
       <button class="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-ink-950 hover:bg-accent-strong" @click="player.playUpNext()">Play</button>
       <button class="icon-btn h-7 w-7" aria-label="Dismiss" @click="player.upNext = null"><Icon name="close" class="h-4 w-4" /></button>
     </div>
