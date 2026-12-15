@@ -1,7 +1,8 @@
 # Publishes a release when a version tag is pushed (git tag v1.2.3 && git push origin v1.2.3):
 # - the Windows installer and the Android APK, both able to update themselves from this repository's releases,
 # - latest.json, the update feed both apps read,
-# - a Docker image of the web app at ghcr.io/<owner>/talevault.
+# - Docker images: the web app at ghcr.io/<owner>/talevault, and Talevault Server (with the web app) at
+#   ghcr.io/<owner>/talevault-server, which the Unraid template (templates/talevault.xml) installs.
 #
 # Signing (see README "Releases"): without the secrets, the apps still build but don't update themselves, and the
 # APK is signed with a throwaway debug key.
@@ -152,6 +153,14 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: talevault
+            file: Dockerfile
+          - image: talevault-server
+            file: server/Dockerfile
     permissions:
       contents: read
       packages: write
@@ -167,7 +176,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/talevault
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -175,6 +184,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

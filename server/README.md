@@ -19,8 +19,8 @@ npm run test:contract   # compares responses with the official server from ../e2
 
 ## Docker
 
-Like the official image, one container serves the web app (Talevault) and the API on the same port. Build it from the
-repo root, since it carries both:
+Like the official image, one container serves the web app (Talevault) and the API on the same port. Releases publish it
+as `ghcr.io/matthewjackson446/talevault-server`. To build it yourself, use the repo root, since it carries both:
 
 ```sh
 docker build -f server/Dockerfile -t talevault-server .
@@ -34,7 +34,10 @@ without one it serves only the API. The web app needs the server at `/`, so it i
 
 ## Moving from the official server
 
-Stop the official server (or copy its database), then import it:
+The simplest way is a backup: create one in the official server, then restore it in Talevault under Administration →
+Backups. Mount your media at the same container paths, so the library folders still match.
+
+Or stop the official server (or copy its database), then import it:
 
 ```sh
 node dist/index.js import /path/to/config/absdatabase.sqlite -c /path/to/shelf/config

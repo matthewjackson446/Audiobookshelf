@@ -113,6 +113,12 @@ cp docker-compose.example.yml docker-compose.yml   # set ABS_UPSTREAM
 docker compose up -d --build
 ```
 
+### Unraid app
+
+`templates/talevault.xml` is the Unraid template for Talevault Server, and `ca_profile.xml` describes this repository to
+Unraid's Community Apps. The template installs `ghcr.io/<owner>/talevault-server:latest`, which each release publishes.
+After changing either file, run Validate and Scan at [ca.unraid.net/submit](https://ca.unraid.net/submit).
+
 ### Deploy over SSH (Unraid or any Docker host)
 
 `deploy/unraid/deploy.sh` sends the committed HEAD to a Docker host over SSH, builds it there and starts it. The
@@ -198,8 +204,9 @@ In PowerShell, run `$env:TALEVAULT_STORE = 'play'` first, and `Remove-Item Env:T
 
 ### Releases
 
-Push a version tag and the `Release` workflow builds the Windows installer, the Android APK and the Docker image,
-then publishes them as a GitHub release with `latest.json`, the update feed:
+Push a version tag and the `Release` workflow builds the Windows installer, the Android APK and the Docker images
+(`talevault`, the web app, and `talevault-server`, the server with the web app), then publishes the apps as a GitHub
+release with `latest.json`, the update feed:
 
 ```sh
 git tag v1.2.0 && git push origin v1.2.0

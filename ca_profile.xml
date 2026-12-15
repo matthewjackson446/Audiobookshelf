@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<CommunityApplications>
+  <Profile>Talevault: a server, web player and apps for your own audiobooks, podcasts and ebooks. For help or to report a problem, open an issue on the project's GitHub page.</Profile>
+  <Icon>https://raw.githubusercontent.com/matthewjackson446/Talevault/main/public/pwa-512x512.png</Icon>
+  <WebPage>https://github.com/matthewjackson446/Talevault</WebPage>
+</CommunityApplications>
