@@ -63,6 +63,8 @@ export interface AppInfo {
   version: string
   /** This build can update itself from the project's releases. */
   updates: boolean
+  /** Installed from Google Play, which updates it. Missing in older apps. */
+  googlePlay?: boolean
   server: string | null
 }
 
@@ -114,6 +116,17 @@ export function changeServer() {
   return invoke('reset_server')
 }
 
+export const PRIVACY_POLICY = 'https://mattjackson.me/talevault-privacy'
+
+/** The apps' privacy policy, in the browser. Apps from before they had the command open it in their own window. */
+export async function openPrivacyPolicy() {
+  try {
+    await tauri!.core!.invoke!('open_privacy_policy')
+  } catch {
+    location.href = PRIVACY_POLICY
+  }
+}
+
 /**
  * The Android app plays audio itself: pick up what it's playing, keep it told of the settings and the token, upload
  * progress it couldn't send, and move older downloads into its storage.
@@ -127,7 +140,8 @@ function attachNativePlayer() {
   watch(() => JSON.stringify(player.nativeSettings()), () => void playerCommand('settings', player.nativeSettings()).catch(() => {}), { immediate: true })
   watch(
     () => auth.token,
-    (token) => token && void playerCommand('token', { token, server: location.origin }).catch(() => {}),
+    // Signed out (or never signed in here): the app forgets its copy of the token too.
+    (token) => void (token ? playerCommand('token', { token, server: location.origin }) : playerCommand('signOut')).catch(() => {}),
     { immediate: true }
   )
   const takePending = async () => {

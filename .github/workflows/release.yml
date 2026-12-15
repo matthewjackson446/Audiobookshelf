@@ -131,6 +131,24 @@ jobs:
         with:
           name: android
           path: ${{ runner.temp }}/Talevault_*_android.apk
+      # For Google Play: no self-updater and no permission to install packages. Attached to this run, not to the
+      # release: download it from here and upload it in the Play Console.
+      - name: Build the Google Play bundle
+        env:
+          TALEVAULT_STORE: play
+          VERSION: ${{ needs.config.outputs.version }}
+        run: |
+          npx tauri android build --aab --config "{\"version\":\"$VERSION\"}"
+          aab=src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
+          if unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -aq REQUEST_INSTALL_PACKAGES; then
+            echo "::error::The Google Play bundle asks for permission to install packages, which Google Play doesn't allow."
+            exit 1
+          fi
+          cp "$aab" "$RUNNER_TEMP/Talevault_${VERSION}_google-play.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play
+          path: ${{ runner.temp }}/Talevault_*_google-play.aab
 
   docker:
     runs-on: ubuntu-latest

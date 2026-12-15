@@ -7,6 +7,7 @@ fn main() {
                 "set_server_url",
                 "reset_server",
                 "app_info",
+                "open_privacy_policy",
                 "check_update",
                 "install_update",
                 "get_mini",

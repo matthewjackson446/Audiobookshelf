@@ -76,6 +76,12 @@
       [hidden] {
         display: none !important;
       }
+      .policy {
+        justify-self: center;
+        padding: 0.5rem;
+        font-size: 0.9rem;
+        color: #a9a9b3;
+      }
       .error {
         color: #fca5a5;
         min-height: 1.5em;
@@ -97,6 +103,7 @@
       </label>
       <button type="submit">Open Talevault</button>
       <p class="error" id="error" role="alert"></p>
+      <a id="policy" class="policy" href="https://mattjackson.me/talevault-privacy">Privacy policy</a>
     </form>
     <script>
       // Opened by the app when the saved Talevault didn't load (see lib.rs): offer to retry or change it.
@@ -111,6 +118,11 @@
         retry.hidden = false
         retry.addEventListener('click', () => window.__TAURI__.core.invoke('set_server_url', { url: failed }))
       }
+      // In the browser, not in the app's only window.
+      document.getElementById('policy').addEventListener('click', (e) => {
+        e.preventDefault()
+        window.__TAURI__.core.invoke('open_privacy_policy').catch((err) => (document.getElementById('error').textContent = String(err)))
+      })
       document.getElementById('form').addEventListener('submit', async (e) => {
         e.preventDefault()
         const error = document.getElementById('error')

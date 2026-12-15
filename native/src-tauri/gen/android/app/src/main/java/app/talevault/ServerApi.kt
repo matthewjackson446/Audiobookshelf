@@ -19,6 +19,23 @@ object ServerApi {
 
   fun token(context: Context): String? = prefs(context).getString("token", null)
 
+  /** Counts sign-outs, so a token refresh that was under way when the user signed out doesn't sign them back in. */
+  @Volatile private var signOuts = 0
+
+  /**
+   * The page signed out: forget the token, and the refresh-token cookie too, which the server clears only when it can
+   * be reached and which could otherwise fetch a new token.
+   */
+  fun signOut(context: Context) {
+    signOuts++
+    prefs(context).edit().remove("token").apply()
+    val server = server(context) ?: return
+    val cookies = CookieManager.getInstance()
+    val secure = if (server.startsWith("https")) "; Secure" else ""
+    cookies.setCookie(server, "refresh_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0$secure")
+    cookies.flush()
+  }
+
   fun setToken(context: Context, token: String, server: String? = null) {
     val edit = prefs(context).edit().putString("token", token)
     if (server != null) edit.putString("server", server.trimEnd('/'))
@@ -61,6 +78,7 @@ object ServerApi {
     val server = server(context) ?: return null
     val cookies = CookieManager.getInstance().getCookie(server) ?: return null
     val refresh = cookies.split(';').map { it.trim() }.firstOrNull { it.startsWith("refresh_token=") }?.substringAfter('=') ?: return null
+    val before = signOuts
     val c = URL("$server/auth/refresh").openConnection() as HttpURLConnection
     c.requestMethod = "POST"
     c.connectTimeout = 15000
@@ -70,6 +88,7 @@ object ServerApi {
     if (c.responseCode !in 200..299) return null
     val user = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("user") ?: return null
     val access = user.optString("accessToken").ifEmpty { return null }
+    if (signOuts != before) return null
     // The server turns the refresh token over: keep the new one where the page's sign-in keeps it.
     user.optString("refreshToken").takeIf { it.isNotEmpty() && it != "null" }?.let {
       val secure = if (server.startsWith("https")) "; Secure" else ""

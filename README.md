@@ -187,6 +187,15 @@ npx tauri android dev               # Android, on a connected phone or emulator
 Local builds don't update themselves (they have no update feed), and an Android build without a release key is
 signed with the debug key. The `Apps` workflow builds both when `native/` changes.
 
+**Google Play** doesn't allow apps to update themselves, so its build is separate: set `TALEVAULT_STORE=play` and build
+an app bundle. It has no updater and doesn't ask for permission to install packages; everything else is the same.
+
+```sh
+TALEVAULT_STORE=play npx tauri android build --aab   # → …/app/build/outputs/bundle/universalRelease/
+```
+
+In PowerShell, run `$env:TALEVAULT_STORE = 'play'` first, and `Remove-Item Env:TALEVAULT_STORE` afterwards.
+
 ### Releases
 
 Push a version tag and the `Release` workflow builds the Windows installer, the Android APK and the Docker image,
@@ -195,6 +204,9 @@ then publishes them as a GitHub release with `latest.json`, the update feed:
 ```sh
 git tag v1.2.0 && git push origin v1.2.0
 ```
+
+The run also has the Google Play bundle attached, as the artifact `google-play`. It isn't part of the GitHub release:
+download it from the run and upload it in the Play Console.
 
 Set up signing once, before the first release. **Keep both keys safe: without them, installed apps can't be updated
 and have to be reinstalled.**
