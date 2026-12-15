@@ -4,11 +4,13 @@ import { abs } from '@/api/abs'
 import { authFetch } from '@/api/client'
 import type { AudioTrack, Chapter, LibraryItem } from '@/api/types'
 import { pdfWorkerUrl } from '@/components/reader/pdfWorker'
+import { canStore, openCache } from '@/lib/insecure'
 import { downloadCommand, nativeReady, type NativeDownloadEvent } from '@/lib/nativeBridge'
 import { useAuth } from './auth'
 
 const INDEX_KEY = 'shelf.downloads'
 const CACHE = 'shelf-downloads'
+const NEEDS_HTTPS = 'Your browser only keeps downloads when Talevault is opened at an https:// address.'
 
 /** What's saved for one downloaded book, episode or ebook. The files themselves live in Cache Storage. */
 export interface Download {
@@ -132,9 +134,10 @@ export const useDownloads = defineStore('downloads', () => {
     delete errors[key]
     const controller = new AbortController()
     active[key] = { title: '', received: 0, total: 0, controller }
-    const cache = await caches.open(CACHE)
+    const cache = await openCache(CACHE)
     if (await nativeReady) return downloadNative(key, itemId, episodeId ?? null, controller, cache)
     try {
+      if (!canStore) throw new Error(NEEDS_HTTPS)
       // Ask the browser not to clear downloads when space runs low (granted silently for installed apps).
       navigator.storage?.persist?.().catch(() => {})
 
@@ -284,7 +287,7 @@ export const useDownloads = defineStore('downloads', () => {
         if (index[old.key]) {
           // The new copy is there: drop the old audio, keeping the cover (downloadNative saved a fresh one).
           if (!old.native) {
-            const cache = await caches.open(CACHE)
+            const cache = await openCache(CACHE)
             await Promise.all(Object.keys(old.parts ?? Object.fromEntries(old.tracks.map((t) => [t.index, 1]))).flatMap((i) => {
               const url = fileUrl(old.key, i)
               return Array.from({ length: old.parts?.[i] ?? 1 }, (_, n) => cache.delete(partUrl(url, n)))
@@ -309,8 +312,9 @@ export const useDownloads = defineStore('downloads', () => {
     delete errors[key]
     const controller = new AbortController()
     active[key] = { title: '', received: 0, total: 0, controller }
-    const cache = await caches.open(CACHE)
+    const cache = await openCache(CACHE)
     try {
+      if (!canStore) throw new Error(NEEDS_HTTPS)
       navigator.storage?.persist?.().catch(() => {})
       const item = await abs.item(itemId)
       const file = item.media.ebookFile
@@ -358,7 +362,7 @@ export const useDownloads = defineStore('downloads', () => {
   /** A downloaded ebook's bytes, or null. */
   async function ebookData(itemId: string) {
     const key = ebookKey(itemId)
-    const blob = await load(await caches.open(CACHE), fileUrl(key, 'ebook'), index[key]?.parts?.ebook)
+    const blob = await load(await openCache(CACHE), fileUrl(key, 'ebook'), index[key]?.parts?.ebook)
     return blob ? blob.arrayBuffer() : null
   }
 
@@ -382,7 +386,7 @@ export const useDownloads = defineStore('downloads', () => {
     const d = index[key]
     if (!d) return
     if (d.native) await downloadCommand('delete', { key }).catch(() => {})
-    await purge(await caches.open(CACHE), key)
+    await purge(await openCache(CACHE), key)
     delete index[key]
     saveIndex()
     refreshUsage()
@@ -390,7 +394,7 @@ export const useDownloads = defineStore('downloads', () => {
 
   /** An object URL for a downloaded file (track index or 'cover'), or null. Caller revokes it. */
   async function fileObjectUrl(key: string, part: number | 'cover') {
-    const blob = await load(await caches.open(CACHE), fileUrl(key, part), index[key]?.parts?.[part])
+    const blob = await load(await openCache(CACHE), fileUrl(key, part), index[key]?.parts?.[part])
     return blob ? URL.createObjectURL(blob) : null
   }
 

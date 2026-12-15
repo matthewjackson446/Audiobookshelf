@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { downloadKey, ebookKey, useDownloads } from '@/stores/downloads'
 import { formatBytes } from '@/lib/format'
+import { canStore } from '@/lib/insecure'
 import Icon from './Icon.vue'
 
 // Download / cancel / remove for a book's audio, one podcast episode (episodeId), or a book's ebook (ebook).
@@ -13,14 +14,17 @@ const active = computed(() => downloads.active[key.value])
 const percent = computed(() => (active.value?.total ? Math.round((active.value.received / active.value.total) * 100) : 0))
 const error = computed(() => downloads.errors[key.value])
 
-function click() {
+async function click() {
   if (active.value) props.ebook ? downloads.cancelEbook(props.itemId) : downloads.cancel(props.itemId, props.episodeId)
   else if (done.value) {
     if (!confirm('Remove this download from this device?')) return
     if (props.ebook) downloads.removeEbook(props.itemId)
     else downloads.remove(props.itemId, props.episodeId)
-  } else if (props.ebook) downloads.downloadEbook(props.itemId)
-  else downloads.download(props.itemId, props.episodeId)
+  } else {
+    await (props.ebook ? downloads.downloadEbook(props.itemId) : downloads.download(props.itemId, props.episodeId))
+    // Trying again won't help, so say why: the button's label is only a tooltip where it's just an icon.
+    if (!canStore && error.value) alert(error.value)
+  }
 }
 
 const what = computed(() => (props.ebook ? 'ebook ' : ''))
@@ -59,7 +63,7 @@ const label = computed(() =>
     </template>
     <template v-else>
       <Icon name="download" class="h-4.5 w-4.5" :class="{ 'text-red-300': error }" />
-      <span v-if="!compact">{{ error ? 'Download failed · retry' : ebook ? 'Download ebook' : 'Download' }}</span>
+      <span v-if="!compact">{{ error && !canStore ? 'Download needs https' : error ? 'Download failed · retry' : ebook ? 'Download ebook' : 'Download' }}</span>
     </template>
   </button>
 </template>

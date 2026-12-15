@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { admin, type AdminUser, type ApiKey } from '@/api/admin'
 import Icon from '@/components/Icon.vue'
+import { copyText } from '@/lib/insecure'
 import Modal from '@/components/Modal.vue'
 import { formatAgo } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
@@ -75,7 +76,7 @@ async function create() {
 
 async function copy() {
   if (!made.value) return
-  await navigator.clipboard.writeText(made.value.key)
+  await copyText(made.value.key)
   copied.value = true
 }
 
