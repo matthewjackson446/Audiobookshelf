@@ -1,12 +1,12 @@
-# Shelf Server
+# Talevault Server
 
-An Audiobookshelf-compatible server written in TypeScript: same API as the official server (v2.38.0), so Shelf and
+An Audiobookshelf-compatible server written in TypeScript: same API as the official server (v2.38.0), so Talevault and
 the official apps work against it, with a better scanner, metadata, admin and operations on top.
 Every route the official server serves is now served: signing in (passwords, API keys and OpenID Connect),
 browsing, playback (direct play, HLS transcoding, progress, bookmarks, offline sessions, listening stats), writes
 and admin, the scanner and folder watcher, podcasts, metadata providers and matching, RSS feeds, shares, backups,
 notifications, email to e-readers, M4B encoding and metadata embedding, and server logs. It can start from an
-empty library or from the official server's database. Next come the improvements and an admin UI in Shelf. See [PLAN.md](PLAN.md) for the plan and milestones, and
+empty library or from the official server's database. Next come the improvements and an admin UI in Talevault. See [PLAN.md](PLAN.md) for the plan and milestones, and
 [docs/api-parity.md](docs/api-parity.md) for which routes are done and where it deliberately differs.
 
 ```sh
@@ -19,16 +19,16 @@ npm run test:contract   # compares responses with the official server from ../e2
 
 ## Docker
 
-Like the official image, one container serves the web app (Shelf) and the API on the same port. Build it from the
+Like the official image, one container serves the web app (Talevault) and the API on the same port. Build it from the
 repo root, since it carries both:
 
 ```sh
-docker build -f server/Dockerfile -t shelf-server .
-docker run -p 13378:80 -v ./config:/config -v ./metadata:/metadata -v /path/to/audiobooks:/audiobooks shelf-server
+docker build -f server/Dockerfile -t talevault-server .
+docker run -p 13378:80 -v ./config:/config -v ./metadata:/metadata -v /path/to/audiobooks:/audiobooks talevault-server
 ```
 
-Open the port in a browser: on a new server, Shelf asks for the root account first. Outside Docker the server
-serves a built Shelf (`npm run build` in the repo root) from `SHELF_CLIENT_PATH`, or from `client/` next to `dist/`;
+Open the port in a browser: on a new server, Talevault asks for the root account first. Outside Docker the server
+serves a built Talevault (`npm run build` in the repo root) from `SHELF_CLIENT_PATH`, or from `client/` next to `dist/`;
 without one it serves only the API. The web app needs the server at `/`, so it isn't served under a
 `ROUTER_BASE_PATH`.
 

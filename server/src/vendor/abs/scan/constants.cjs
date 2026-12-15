@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/constants.js (https://github.com/advplyr/audiobookshelf),
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/constants.js (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Only the constants the scanner uses.
 module.exports.ScanResult = { NOTHING: 0, ADDED: 1, UPDATED: 2, REMOVED: 3, UPTODATE: 4 }
 module.exports.LogLevel = { TRACE: 0, DEBUG: 1, INFO: 2, WARN: 3, ERROR: 4, FATAL: 5, NOTE: 6 }

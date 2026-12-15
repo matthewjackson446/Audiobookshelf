@@ -22,7 +22,7 @@
     android:layout_weight="1"
     android:orientation="vertical">
     <TextView android:id="@+id/hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Continue listening" android:textColor="#FF6B6B76" android:textSize="12sp" android:textStyle="bold" android:visibility="gone" />
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFECEAE6" android:textSize="14sp" android:textStyle="bold" android:text="Shelf" />
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFECEAE6" android:textSize="14sp" android:textStyle="bold" android:text="Talevault" />
     <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFA9A9B3" android:textSize="12sp" />
   </LinearLayout>
     <FrameLayout

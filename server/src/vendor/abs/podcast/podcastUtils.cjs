@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/podcastUtils.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios and ssrf-req-filter replaced by the server's guarded fetch (set by the server).
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/podcastUtils.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios and ssrf-req-filter replaced by the server's guarded fetch (set by the server).
 const runtime = require('./runtime.cjs')
 const Logger = require('../scan/logger.cjs')
 const { xmlToJSON } = require('../scan/utils.cjs')
@@ -364,7 +364,7 @@ module.exports.getPodcastFeed = (feedUrl, excludeEpisodeMetadata = false) => {
     userAgent = 'audiobookshelf (+https://audiobookshelf.org; like iTMS) - CBC'
   }
 
-  // Shelf: axios with ssrf-req-filter agents in upstream. runtime.fetchBytes applies the same SSRF rules (and
+  // Talevault: axios with ssrf-req-filter agents in upstream. runtime.fetchBytes applies the same SSRF rules (and
   // DISABLE_SSRF_REQUEST_FILTER / SSRF_REQUEST_FILTER_WHITELIST), follows redirects (http to https included, which
   // upstream retries by hand) and unzips the body.
   return runtime

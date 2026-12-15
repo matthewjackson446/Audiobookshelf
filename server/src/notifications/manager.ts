@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's NotificationManager, NotificationSettings and Notification
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: plain objects in the settings table; fetch for axios.
 import { randomUUID } from 'node:crypto'

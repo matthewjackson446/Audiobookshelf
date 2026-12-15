@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseOpfMetadata.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseOpfMetadata.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const { xmlToJSON } = require('./utils.cjs')
 const htmlSanitizer = require('../htmlSanitizer.cjs')

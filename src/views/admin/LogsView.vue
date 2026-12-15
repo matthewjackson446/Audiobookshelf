@@ -76,7 +76,7 @@ const LEVEL_STYLE: Record<string, string> = {
 function downloadShown() {
   const text = shown.value.map((l) => `${l.timestamp} ${l.levelName} [${l.source}] ${l.message}`).join('\n')
   const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: `shelf-server-log-${new Date().toISOString().slice(0, 10)}.txt` })
+  const a = Object.assign(document.createElement('a'), { href: url, download: `talevault-server-log-${new Date().toISOString().slice(0, 10)}.txt` })
   document.body.append(a)
   a.click()
   a.remove()

@@ -1,7 +1,7 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's BackupManager and objects/Backup (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: better-sqlite3's online backup in place of node-sqlite3's; a restore copies the backup's rows into the open
-// database (as `shelf-server import --force` does) instead of swapping the file under a reconnecting Sequelize.
+// database (as `talevault-server import --force` does) instead of swapping the file under a reconnecting Sequelize.
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'

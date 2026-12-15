@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's scanner/LibraryScanner.js, scanner/LibraryItemScanner.js and BookScanner's
 // emitAuthorsNumBooksUpdated (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: TypeScript and raw SQL; one class for library and item scans.

@@ -1,5 +1,5 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/comicBookExtractors.js
-// (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths; see the notes marked "Shelf".
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/comicBookExtractors.js
+// (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths; see the notes marked "Talevault".
 const Path = require('path')
 const os = require('os')
 // (upstream: const unrar = require('node-unrar-js'))
@@ -71,7 +71,7 @@ class CbrComicBookExtractor extends AbstractComicBookExtractor {
   }
 
   async open() {
-    // Shelf: .cbr needs node-unrar-js, which Shelf Server doesn't bundle yet. parseComicMetadata logs this and
+    // Talevault: .cbr needs node-unrar-js, which Talevault Server doesn't bundle yet. parseComicMetadata logs this and
     // returns null, so .cbr books scan with folder and file-name metadata only.
     throw new Error('CBR comic books are not supported yet')
     this.tmpDir = global.MetadataPath ? Path.join(global.MetadataPath, 'tmp') : os.tmpdir()

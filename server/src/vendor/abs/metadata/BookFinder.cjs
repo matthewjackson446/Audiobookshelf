@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/finders/BookFinder.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: requires point at the copies beside this file.
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/finders/BookFinder.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: requires point at the copies beside this file.
 const OpenLibrary = require('./OpenLibrary.cjs')
 const GoogleBooks = require('./GoogleBooks.cjs')
 const Audible = require('./Audible.cjs')

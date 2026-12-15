@@ -1,4 +1,4 @@
-//! Android: the native half lives in Kotlin (gen/android/app/src/main/java/io/github/shelfclient/ShelfPlugin.kt):
+//! Android: the native half lives in Kotlin (gen/android/app/src/main/java/app/talevault/ShelfPlugin.kt):
 //! a foreground media service with notification and lock-screen controls, and the APK self-updater.
 //! This side registers that plugin and forwards the page's commands to it.
 
@@ -15,7 +15,7 @@ struct Native<R: Runtime>(PluginHandle<R>);
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("shelf")
         .setup(|app, api| {
-            let handle = api.register_android_plugin("io.github.shelfclient", "ShelfPlugin")?;
+            let handle = api.register_android_plugin("app.talevault", "ShelfPlugin")?;
             app.manage(Native(handle));
             Ok(())
         })

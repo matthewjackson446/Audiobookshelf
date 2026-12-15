@@ -1,4 +1,4 @@
-// Runs ffprobe or ffmpeg inside the official server's container, for test machines without them. Shelf Server runs
+// Runs ffprobe or ffmpeg inside the official server's container, for test machines without them. Talevault Server runs
 // a .mjs FFPROBE_PATH/FFMPEG_PATH under Node, so the contract tests point those at the two wrappers beside this file.
 //   SHIM_CONTAINER     container name (default shelf-e2e-abs)
 //   SHIM_LOCAL_ROOT    local folder whose copy sits at SHIM_REMOTE_ROOT in the container

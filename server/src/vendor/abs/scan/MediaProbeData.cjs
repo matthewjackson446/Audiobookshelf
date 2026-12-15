@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/scanner/MediaProbeData.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/scanner/MediaProbeData.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const AudioMetaTags = require('./AudioMetaTags.cjs')
 

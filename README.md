@@ -1,8 +1,17 @@
-# Shelf
+# Talevault
 
-A modern web client for a self-hosted [Audiobookshelf](https://github.com/advplyr/audiobookshelf) server,
-built with Vue 3, Vite, TypeScript and Tailwind CSS 4. It replaces the server's built-in web UI (Nuxt 2 / Vue 2)
-and talks to the unchanged official server through its API. See [PROPOSAL.md](PROPOSAL.md) for why.
+A modern web client, server and apps for your own audiobooks and podcasts.
+
+The web client (Vue 3, Vite, TypeScript and Tailwind CSS 4) works with a self-hosted
+[Audiobookshelf](https://github.com/advplyr/audiobookshelf) server. It replaces the server's built-in web UI
+(Nuxt 2 / Vue 2) and talks to the unchanged official server through its API. See [PROPOSAL.md](PROPOSAL.md) for why.
+[server/](server/README.md) is Talevault Server, a compatible server that can run in its place.
+
+Talevault is an independent project. It isn't affiliated with or endorsed by the Audiobookshelf project.
+
+> Talevault was called **Shelf** up to v0.5.4. Some internal names still say `shelf` on purpose, so existing installs
+> keep their data: the `SHELF_*` deploy settings, the default container and data folder, `shelf.sqlite`, the browser's
+> stored settings and the Windows app's internal ID.
 
 ## What works
 - Sign in with a local Audiobookshelf account. The token refreshes automatically.
@@ -90,7 +99,7 @@ App icons are generated from `public/icon.svg` with `npx pwa-assets-generator`.
 Each release publishes an image for amd64 and arm64:
 
 ```sh
-docker run -d --name shelf -p 13380:80 -e ABS_UPSTREAM=http://192.168.1.10:13378 ghcr.io/<owner>/shelf:latest
+docker run -d --name talevault -p 13380:80 -e ABS_UPSTREAM=http://192.168.1.10:13378 ghcr.io/<owner>/talevault:latest
 ```
 
 `ABS_UPSTREAM` is your Audiobookshelf server as this container reaches it. nginx serves the app and forwards server
@@ -119,9 +128,9 @@ The source goes to `$SHELF_APPDATA/shelf-source/<sha>` (the three newest are kep
 
 ## Windows and Android apps
 
-`native/` is a small [Tauri](https://tauri.app) app for Windows and Android: one window showing your own Shelf,
-plus what a browser can't do. The first run asks for your Shelf address (the one you open in a browser). The UI is
-loaded from there, so web app changes arrive when you update your Shelf server, and the app itself rarely changes.
+`native/` is a small [Tauri](https://tauri.app) app for Windows and Android: one window showing your own Talevault,
+plus what a browser can't do. The first run asks for your Talevault address (the one you open in a browser). The UI is
+loaded from there, so web app changes arrive when you update your Talevault server, and the app itself rarely changes.
 The page can call only the app's player and update commands. The You page shows the app's version, checks for
 updates and changes the server.
 
@@ -139,17 +148,21 @@ updates and changes the server.
 **Android**
 - **Background playback** with a media notification and lock-screen controls (play/pause, skip, seek), from a
   foreground media service. Android's WebView doesn't support the Media Session API, so a plain wrapper would lose
-  these. Swiping Shelf away from recent apps stops playback.
-- The back button goes back in Shelf. The page is kept clear of the status bar, navigation bar and keyboard.
+  these. Swiping Talevault away from recent apps stops playback.
+- The back button goes back in Talevault. The page is kept clear of the status bar, navigation bar and keyboard.
 
 **Updates:** release builds check this repository's latest release (`latest.json`) at start-up and every 6 hours,
 and show a banner when there's a newer version. On Windows, Update downloads the installer, checks its signature and
 restarts into the new version. On Android, Update downloads the APK and opens Android's installer. The first time,
-Android asks you to allow installs from Shelf. Android only accepts the update if it's signed with the same key as the
+Android asks you to allow installs from Talevault. Android only accepts the update if it's signed with the same key as the
 installed app. The feed is read without signing in, so the repository (or at least its releases) must be public.
 
-**Getting the apps:** the You page in the browser has a "Shelf apps" section with download links to the latest
-release (`Shelf-android.apk` and `Shelf-windows-installer.exe`, published under those names with every release).
+**Upgrading from Shelf (v0.5.4 and earlier):** on Windows, the update removes Shelf and carries on with the same server,
+sign-in and downloads. Android sees Talevault as a new app, so it installs beside Shelf: enter your server address, sign in,
+download any offline books again, then uninstall Shelf.
+
+**Getting the apps:** the You page in the browser has a "Talevault apps" section with download links to the latest
+release (`Talevault-android.apk` and `Talevault-windows-installer.exe`, published under those names with every release).
 The links point at the GitHub repository the web app was built for: release images set it automatically,
 `deploy.sh` uses this checkout's `origin`, and other builds take `SHELF_RELEASES_REPO` (Docker build arg) or
 `VITE_RELEASES_REPO` (`.env.local`). Without one, the section is hidden.
@@ -165,7 +178,7 @@ Android SDK, NDK and JDK 17 ([Tauri's prerequisites](https://tauri.app/start/pre
 ```sh
 cd native
 npm install
-npm run build                       # Windows → src-tauri/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe
+npm run build                       # Windows → src-tauri/target/release/bundle/nsis/Talevault_<version>_x64-setup.exe
 npm run dev                         # Windows, without installing
 npx tauri android build --apk       # Android → src-tauri/gen/android/app/build/outputs/apk/universal/release/
 npx tauri android dev               # Android, on a connected phone or emulator
@@ -202,5 +215,6 @@ for API changes. The official client in `advplyr/audiobookshelf/client` is the r
 is used.
 
 ## Licence
-GPL-3.0-or-later. Audiobookshelf is GPL-3.0, and parts of this client's behaviour (playback sessions, sync
+Copyright (C) 2026 matthewjackson446. GPL-3.0-or-later: see [LICENSE](LICENSE). Audiobookshelf is GPL-3.0. Talevault Server
+includes code copied and ported from it, credited at the top of each file, and parts of this client's behaviour (playback sessions, sync
 timing) follow the official client.

@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's Book.updateFromRequest/updateAuthorsFromRequest/updateSeriesFromRequest,
 // Podcast.updateFromRequest, LibraryItem.saveMetadataFile, Playlist.removeMediaItemsFromPlaylists and ApiRouter's
 // handleDeleteLibraryItem/checkRemoveEmptySeries/checkRemoveAuthorsWithNoBooks

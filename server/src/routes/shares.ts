@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's ShareController public routes (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'

@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's PodcastController, Scanner.quickMatchPodcastEpisodes, SearchController.findPodcasts and
 // LibraryController's podcast routes (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: Fastify routes and raw SQL in place of Express and Sequelize.

@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/task.js (node-cron, ISC; see LICENSE).
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/task.js (node-cron, ISC; see LICENSE).
 'use strict';
 
 const EventEmitter = require('events');

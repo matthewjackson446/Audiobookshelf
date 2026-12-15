@@ -10,7 +10,7 @@ import { initAndLogin, startTestServer, type TestServer } from './helpers.js'
  * RS256 ID tokens checked against its JWKS, and userinfo. Covers the web flow, the mobile app's flow, auto-register,
  * the group and permission claims, and logout through the provider's end-session URL.
  */
-const CLIENT_ID = 'shelf-client'
+const CLIENT_ID = 'talevault-client'
 const CLIENT_SECRET = 'shelf secret'
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 

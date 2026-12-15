@@ -1,12 +1,12 @@
 [package]
-name = "shelf-app"
+name = "talevault"
 version = "0.1.0"
-description = "Windows and Android apps for Shelf"
+description = "Windows and Android apps for Talevault"
 license = "GPL-3.0-or-later"
 edition = "2021"
 
 [lib]
-name = "shelf_app_lib"
+name = "talevault_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseSeriesString.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseSeriesString.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 /**
  * Parse a series string into a name and sequence

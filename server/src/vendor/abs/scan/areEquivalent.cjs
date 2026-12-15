@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/areEquivalent.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/areEquivalent.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 /**
  * https://gist.github.com/DLiblik/96801665f9b6c935f12c1071d37eae95

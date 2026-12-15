@@ -1,8 +1,8 @@
 {
-  "name": "shelf-client",
+  "name": "talevault-client",
   "private": true,
   "version": "0.1.0",
-  "description": "A modern web client for a self-hosted Audiobookshelf server",
+  "description": "A modern web client for self-hosted audiobook and podcast servers (works with Audiobookshelf)",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {

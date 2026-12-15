@@ -333,15 +333,17 @@ describe.skipIf(!run)('podcast contract', () => {
     sameResponse(await both('POST', () => '/api/podcasts/opml/create', (s) => req(s, ['bad'])), 'opml create bad feed')
     sameResponse(await both('POST', () => '/api/podcasts/opml/create', (s) => ({ ...req(s, [feedUrl(s, 'other')]), folderId: 'nope' })), 'opml create bad folder')
     sameResponse(await both('POST', () => '/api/podcasts/opml/create', (s) => req(s, [feedUrl(s, 'other'), feedUrl(s, 'missing'), feedUrl(s)])), 'opml create')
-    const listUrl = (s: 'theirs' | 'mine') => `/api/libraries/${lib[s]}/items?minified=0&sort=media.metadata.title`
+    const listUrl = (s: 'theirs' | 'mine', sort = 'media.metadata.title') => `/api/libraries/${lib[s]}/items?minified=0&sort=${sort}`
     for (let i = 0; i < 120; i++) {
-      const l = await both('GET', listUrl)
+      // Wait on another sort than the one compared below: upstream caches each list's total, and one counted
+      // halfway through the import can stay wrong.
+      const l = await both('GET', (s) => listUrl(s, 'addedAt'))
       // Each podcast appears before its cover is downloaded: wait for the covers too.
       const done = (b: any) => b.results.length === 2 && b.results.every((i: any) => i.media.coverPath)
       if (done(l.t.body) && done(l.m.body)) break
       await sleep(500)
     }
-    const l = await both('GET', listUrl)
+    const l = await both('GET', (s) => listUrl(s))
     for (const side of [l.t.body, l.m.body]) {
       const other = side.results.find((i: any) => i.media.metadata.title === 'The Other Contract Show')
       aliases.set(other.id, 'other item').set(other.media.id, 'other podcast')

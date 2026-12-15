@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's BackupController and CacheController (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: Fastify routes in place of Express.
 import fs from 'node:fs'

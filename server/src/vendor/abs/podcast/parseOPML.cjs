@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseOPML.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseOPML.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 const h = require('htmlparser2')
 const Logger = require('../scan/logger.cjs')
 

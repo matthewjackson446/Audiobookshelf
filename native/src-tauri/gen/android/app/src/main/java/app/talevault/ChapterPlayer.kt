@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import androidx.annotation.OptIn
 import androidx.media3.common.FlagSet

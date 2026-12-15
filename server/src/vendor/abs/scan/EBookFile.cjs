@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/objects/files/EBookFile.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/objects/files/EBookFile.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const FileMetadata = require('./FileMetadata.cjs')
 

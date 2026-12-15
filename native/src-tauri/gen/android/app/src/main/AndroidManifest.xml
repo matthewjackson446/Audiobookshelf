@@ -21,9 +21,9 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.shelf_app"
+        android:theme="@style/Theme.talevault"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
-        <!-- Android Auto: Shelf is a media app (PlaybackService's library). -->
+        <!-- Android Auto: Talevault is a media app (PlaybackService's library). -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
@@ -79,13 +79,13 @@
         <receiver
             android:name=".ShelfWidget"
             android:exported="true"
-            android:label="Shelf">
+            android:label="Talevault">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/shelf_widget_info" />
+                android:resource="@xml/talevault_widget_info" />
         </receiver>
     </application>
 </manifest>

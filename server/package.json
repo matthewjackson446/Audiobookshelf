@@ -1,5 +1,5 @@
 {
-  "name": "shelf-server",
+  "name": "talevault-server",
   "private": true,
   "version": "0.1.0",
   "description": "An Audiobookshelf-compatible server, written in TypeScript",
