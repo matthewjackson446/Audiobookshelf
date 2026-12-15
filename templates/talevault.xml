@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Talevault</Name>
+  <Repository>ghcr.io/matthewjackson446/talevault-server:latest</Repository>
+  <Registry>https://github.com/matthewjackson446/Talevault/pkgs/container/talevault-server</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/matthewjackson446/Talevault/issues</Support>
+  <Project>https://github.com/matthewjackson446/Talevault</Project>
+  <ReadMe>https://raw.githubusercontent.com/matthewjackson446/Talevault/main/server/README.md</ReadMe>
+  <TemplateURL>https://raw.githubusercontent.com/matthewjackson446/Talevault/main/templates/talevault.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/matthewjackson446/Talevault/main/public/pwa-512x512.png</Icon>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <Category>MediaApp:Books MediaServer:Books</Category>
+  <ExtraSearchTerms>audiobook audiobooks podcast podcasts ebook epub books player audiobookshelf</ExtraSearchTerms>
+  <License>GPL-3.0-or-later</License>
+  <Overview>Talevault is a server for your own audiobooks, podcasts and ebooks, with a web player that works on computers and phones. It keeps your place on every device, has chapters, bookmarks, a sleep timer and offline downloads, reads EPUB and PDF books, and downloads new podcast episodes. Windows and Android apps are on the project page.
+
+To start, open the web page and create the first account, then add a library that points at /audiobooks or /podcasts.
+
+Moving from Audiobookshelf? Create a backup there, then restore it in Talevault under Administration, Backups. Map your media to the same container paths that Audiobookshelf used. Talevault works with apps made for Audiobookshelf, but is an independent project, not affiliated with or endorsed by it.</Overview>
+  <Config Name="Web page port" Target="80" Default="13380" Mode="tcp" Description="Port for the web page and apps." Type="Port" Display="always" Required="true" Mask="false"/>
+  <Config Name="Audiobooks" Target="/audiobooks" Default="" Mode="rw" Description="Your audiobooks and ebooks. Read-only also works, but Talevault then can't upload, edit or delete files there." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Podcasts" Target="/podcasts" Default="" Mode="rw" Description="Optional. Where podcast episodes are kept. Needs write access to download new ones." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/talevault/config" Mode="rw" Description="The database: accounts, libraries, settings and listening progress." Type="Path" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Metadata" Target="/metadata" Default="/mnt/user/appdata/talevault/metadata" Mode="rw" Description="Covers, author photos, logs and backups." Type="Path" Display="advanced" Required="true" Mask="false"/>
+</Container>
