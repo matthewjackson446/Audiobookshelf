@@ -58,7 +58,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <!-- Now playing -->
-  <footer v-if="s" class="relative border-t border-ink-800 bg-[#111113]">
+  <footer v-if="s" class="relative border-t border-ink-800 bg-[#180f13]">
     <div v-if="player.upNext" class="flex items-center gap-3 border-b border-ink-800 px-4 py-2 text-sm">
       <span class="text-ink-500">Finished. Up next in the series:</span>
       <span class="min-w-0 flex-1 truncate font-medium">{{ player.upNext.media.metadata.title }}</span>
@@ -132,7 +132,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   </footer>
 
   <!-- Nothing playing: offer to resume the last book -->
-  <div v-else-if="resume" class="border-t border-ink-800 bg-[#111113]">
+  <div v-else-if="resume" class="border-t border-ink-800 bg-[#180f13]">
     <div class="flex items-center gap-3 px-3 py-2 md:px-4">
       <img v-if="resumeCover" :src="resumeCover" class="h-10.5 w-10.5 shrink-0 rounded object-cover" alt="" />
       <div class="min-w-0 flex-1">

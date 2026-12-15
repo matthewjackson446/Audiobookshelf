@@ -58,7 +58,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,_#2a2216,_transparent_60%)] p-6">
+  <div class="flex min-h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,_#3a191c,_transparent_60%)] p-6">
     <form class="w-full max-w-sm space-y-5 rounded-2xl border border-ink-800 bg-ink-900/80 p-8 shadow-2xl backdrop-blur" @submit.prevent="submit">
       <div class="flex items-center gap-3">
         <img src="/icon.svg" class="h-10 w-10" alt="" />

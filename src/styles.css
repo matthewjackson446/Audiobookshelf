@@ -1,16 +1,21 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink-950: #0e0e10;
-  --color-ink-900: #141416;
-  --color-ink-800: #1d1d21;
-  --color-ink-750: #26262c;
-  --color-ink-700: #2a2a30;
-  --color-ink-500: #6b6b76;
-  --color-ink-300: #a9a9b3;
-  --color-ink-100: #e8e6e3;
-  --color-accent: #f5b041;
-  --color-accent-strong: #ffc561;
+  --color-ink-950: #140d10;
+  --color-ink-900: #1b1216;
+  --color-ink-800: #271a1f;
+  --color-ink-750: #35242b;
+  --color-ink-700: #3d2a32;
+  --color-ink-500: #98838a;
+  --color-ink-300: #bba9ad;
+  --color-ink-100: #f3ebea;
+  --color-accent: #ff7d6b;
+  --color-accent-strong: #ff9a8b;
+  /* Errors and destructive actions: a cooler rose than Tailwind's red, which is too close to the coral accent. */
+  --color-red-200: #ffc9d7;
+  --color-red-300: #ff9db8;
+  --color-red-400: #fb6f95;
+  --color-red-500: #e8416f;
   --font-sans: 'Inter Variable', 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 }
 

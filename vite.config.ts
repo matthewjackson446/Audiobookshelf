@@ -23,8 +23,8 @@ export default defineConfig(({ mode }) => {
           name: 'Talevault',
           short_name: 'Talevault',
           description: 'Listen to your own audiobook and podcast library',
-          theme_color: '#141416',
-          background_color: '#0e0e10',
+          theme_color: '#1b1216',
+          background_color: '#140d10',
           display: 'standalone',
           start_url: '/',
           icons: [

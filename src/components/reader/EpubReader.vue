@@ -39,8 +39,8 @@ onMounted(async () => {
   const r = b.renderTo(el.value!, { width: '100%', height: '100%', flow: 'paginated', spread: 'auto', allowScriptedContent: false })
   rendition.value = r
   r.themes.register('shelf', {
-    body: { background: '#0e0e10 !important', color: '#e8e6e3 !important', 'line-height': '1.6' },
-    'a, a:link, a:visited': { color: '#f5b041 !important' },
+    body: { background: '#140d10 !important', color: '#f3ebea !important', 'line-height': '1.6' },
+    'a, a:link, a:visited': { color: '#ff7d6b !important' },
     'p, span, div, li, h1, h2, h3, h4, h5, h6, blockquote': { color: 'inherit !important', background: 'transparent !important' }
   })
   r.themes.select('shelf')
