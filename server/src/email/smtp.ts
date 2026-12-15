@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // A small SMTP client for what upstream uses nodemailer for: verifying a connection, a test email and sending an ebook.
 // Behaves as nodemailer's SMTP transport does for these: implicit TLS when secure, otherwise STARTTLS when the server
 // offers it, AUTH PLAIN or LOGIN, and a MIME message with an attachment.

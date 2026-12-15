@@ -11,12 +11,12 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 
 /**
- * Plays Talevault's audio ([ShelfPlayer]) in the background, with the notification, lock screen, headphone and car
+ * Plays TaleVault's audio ([ShelfPlayer]) in the background, with the notification, lock screen, headphone and car
  * controls of a Media3 media session. Skip back and forward sit either side of play/pause, as in audiobook apps.
  *
  * With the app closed, a headphone or car "play" (or the media card Android keeps after playback) starts the
  * service again: playback resumption plays the last book from where it was left. Android Auto browses and plays
- * Talevault through the same session, as a media library ([ShelfLibrary]).
+ * TaleVault through the same session, as a media library ([ShelfLibrary]).
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {

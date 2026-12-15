@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/time-matcher.js (node-cron, ISC; see LICENSE).
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/time-matcher.js (node-cron, ISC; see LICENSE).
 const validatePattern = require('./pattern-validation.cjs');
 const convertExpression = require('./convert-expression/index.cjs');
 

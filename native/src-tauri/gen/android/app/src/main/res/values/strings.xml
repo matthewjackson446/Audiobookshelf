@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">"Talevault"</string>
-    <string name="main_activity_title">"Talevault"</string>
+    <string name="app_name">"TaleVault"</string>
+    <string name="main_activity_title">"TaleVault"</string>
     <string name="widget_description">"What's playing, with play/pause and the skip buttons"</string>
 </resources>

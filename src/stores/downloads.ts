@@ -10,7 +10,7 @@ import { useAuth } from './auth'
 
 const INDEX_KEY = 'shelf.downloads'
 const CACHE = 'shelf-downloads'
-const NEEDS_HTTPS = 'Your browser only keeps downloads when Talevault is opened at an https:// address.'
+const NEEDS_HTTPS = 'Your browser only keeps downloads when TaleVault is opened at an https:// address.'
 
 /** What's saved for one downloaded book, episode or ebook. The files themselves live in Cache Storage. */
 export interface Download {

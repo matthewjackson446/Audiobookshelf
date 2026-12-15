@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/generators/opmlGenerator.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/generators/opmlGenerator.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 const xml = require('./xml/index.cjs')
 const escapeForXML = require('./xml/escapeForXML.cjs')
 

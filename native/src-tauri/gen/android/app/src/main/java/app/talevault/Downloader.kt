@@ -97,7 +97,7 @@ object Downloader {
       val c = URL(url).openConnection() as HttpURLConnection
       c.connectTimeout = 15000
       c.readTimeout = 60000
-      c.setRequestProperty("User-Agent", "Talevault-Android")
+      c.setRequestProperty("User-Agent", "TaleVault-Android")
       if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
       return c
     }

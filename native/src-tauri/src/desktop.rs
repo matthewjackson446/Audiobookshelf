@@ -57,7 +57,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>, window: WebviewWindowBuilder<'_, R,
     // Started at login: stay in the tray until asked for.
     let minimized = std::env::args().any(|a| a == "--minimized");
     window
-        .title("Talevault")
+        .title("TaleVault")
         .inner_size(NORMAL_SIZE.0, NORMAL_SIZE.1)
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .center()
@@ -90,7 +90,7 @@ pub fn is_mini<R: Runtime>(app: &AppHandle<R>) -> bool {
 
 pub fn set_tooltip<R: Runtime>(app: &AppHandle<R>, title: Option<String>) {
     if let Some(tray) = app.tray_by_id(TRAY) {
-        let text = title.filter(|t| !t.is_empty()).map(|t| format!("Talevault · {t}")).unwrap_or_else(|| "Talevault".into());
+        let text = title.filter(|t| !t.is_empty()).map(|t| format!("TaleVault · {t}")).unwrap_or_else(|| "TaleVault".into());
         let _ = tray.set_tooltip(Some(text));
     }
 }
@@ -157,7 +157,7 @@ pub fn apply_mini<R: Runtime>(app: &AppHandle<R>, on: bool) {
     page(app, &format!("setMini({on})"));
 }
 
-/// Downloads in progress show as a progress bar on Talevault's taskbar button.
+/// Downloads in progress show as a progress bar on TaleVault's taskbar button.
 pub fn download_progress<R: Runtime>(app: &AppHandle<R>, state: &DownloadState) {
     let Some(w) = main_window(app) else { return };
     let received: u64 = state.items.iter().map(|i| i.received).sum();
@@ -190,7 +190,7 @@ pub async fn install_update<R: Runtime>(app: &AppHandle<R>) -> Result<(), String
 }
 
 fn build_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show Talevault", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Show TaleVault", true, None::<&str>)?;
     let toggle = MenuItem::with_id(app, "toggle", "Play / pause", true, None::<&str>)?;
     let back = MenuItem::with_id(app, "back", "Skip back", true, None::<&str>)?;
     let forward = MenuItem::with_id(app, "forward", "Skip forward", true, None::<&str>)?;
@@ -198,14 +198,14 @@ fn build_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Launch at login", true, autostart_on, None::<&str>)?;
     let server = MenuItem::with_id(app, "server", "Change server…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Talevault", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit TaleVault", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
     let menu = Menu::with_items(app, &[&show, &sep()?, &toggle, &back, &forward, &sep()?, &mini, &autostart, &server, &sep()?, &quit])?;
     *app.state::<Desktop<R>>().mini_item.lock().unwrap() = Some(mini.clone());
 
     TrayIconBuilder::with_id(TRAY)
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("Talevault")
+        .tooltip("TaleVault")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {

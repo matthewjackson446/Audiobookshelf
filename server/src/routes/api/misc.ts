@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's MiscController (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: Fastify routes and raw SQL in place of Express and Sequelize.
 import { createRequire } from 'node:module'

@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/rss/index.js (https://github.com/advplyr/audiobookshelf). The rss package, MIT (see LICENSE).
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/libs/rss/index.js (https://github.com/advplyr/audiobookshelf). The rss package, MIT (see LICENSE).
 // Changes: requires the vendored xml lib, and a small extension table in place of mime-types (only used when an
 // enclosure has no type).
 // node-rss

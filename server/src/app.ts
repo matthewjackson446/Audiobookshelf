@@ -154,7 +154,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
     },
     { prefix: config.routerBasePath }
   )
-  // The Talevault web client on the same port, when the image carries one.
+  // The TaleVault web client on the same port, when the image carries one.
   await registerWebClient(app, webClientDir(), config.routerBasePath)
 
   sockets.attach(app.server, config.routerBasePath)

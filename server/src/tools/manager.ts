@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's AbMergeManager and AudioMetadataManager (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: items as loaded by models/media.
 import fs from 'node:fs'

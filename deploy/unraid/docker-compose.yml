@@ -1,4 +1,4 @@
-# Talevault on a Docker host, written by deploy.sh to $SHELF_APPDATA/shelf/docker-compose.yml.
+# TaleVault on a Docker host, written by deploy.sh to $SHELF_APPDATA/shelf/docker-compose.yml.
 # The values come from .env next to this file, which deploy.sh writes from deploy.env.
 name: ${SHELF_NAME:-shelf}
 

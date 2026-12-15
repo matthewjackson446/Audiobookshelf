@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/objects/metadata/FileMetadata.js
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/objects/metadata/FileMetadata.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 class FileMetadata {
   constructor(metadata) {

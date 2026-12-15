@@ -1,5 +1,5 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/scandir.js
-// (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths; see the notes marked "Talevault".
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/scandir.js
+// (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths; see the notes marked "TaleVault".
 const Path = require('path')
 const { filePathToPOSIX } = require('./fileUtils.cjs')
 const globals = require('./globals.cjs')
@@ -308,7 +308,7 @@ function getDataFromMediaDir(libraryMediaType, folderPath, relPath) {
     mediaMetadata = getPodcastDataFromDir(relPath)
   } else {
     // book
-    mediaMetadata = getBookDataFromDir(relPath, !!runtime.scannerParseSubtitle /* Talevault: was global.ServerSettings */)
+    mediaMetadata = getBookDataFromDir(relPath, !!runtime.scannerParseSubtitle /* TaleVault: was global.ServerSettings */)
   }
 
   return {

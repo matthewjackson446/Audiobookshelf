@@ -37,7 +37,7 @@ const { app } = await buildApp(config, db)
 
 app.log.info(
   { configPath: config.configPath, metadataPath: config.metadataPath, basePath: config.routerBasePath || '/' },
-  `Talevault Server ${SHELF_SERVER_VERSION} (Audiobookshelf API ${COMPAT_SERVER_VERSION})`
+  `TaleVault Server ${SHELF_SERVER_VERSION} (Audiobookshelf API ${COMPAT_SERVER_VERSION})`
 )
 
 async function shutdown(signal: string) {

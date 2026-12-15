@@ -1,7 +1,7 @@
 # Publishes a release when a version tag is pushed (git tag v1.2.3 && git push origin v1.2.3):
 # - the Windows installer and the Android APK, both able to update themselves from this repository's releases,
 # - latest.json, the update feed both apps read,
-# - Docker images: the web app at ghcr.io/<owner>/talevault, and Talevault Server (with the web app) at
+# - Docker images: the web app at ghcr.io/<owner>/talevault, and TaleVault Server (with the web app) at
 #   ghcr.io/<owner>/talevault-server, which the Unraid template (templates/talevault.xml) installs.
 #
 # Signing (see README "Releases"): without the secrets, the apps still build but don't update themselves, and the
@@ -127,11 +127,11 @@ jobs:
           TAURI_CONFIG: ${{ needs.config.outputs.tauri }}
         run: |
           npx tauri android build --apk --config "$TAURI_CONFIG"
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$RUNNER_TEMP/Talevault_${{ needs.config.outputs.version }}_android.apk"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$RUNNER_TEMP/TaleVault_${{ needs.config.outputs.version }}_android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: ${{ runner.temp }}/Talevault_*_android.apk
+          path: ${{ runner.temp }}/TaleVault_*_android.apk
       # For Google Play: no self-updater and no permission to install packages. Attached to this run, not to the
       # release: download it from here and upload it in the Play Console.
       - name: Build the Google Play bundle
@@ -145,11 +145,11 @@ jobs:
             echo "::error::The Google Play bundle asks for permission to install packages, which Google Play doesn't allow."
             exit 1
           fi
-          cp "$aab" "$RUNNER_TEMP/Talevault_${VERSION}_google-play.aab"
+          cp "$aab" "$RUNNER_TEMP/TaleVault_${VERSION}_google-play.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: google-play
-          path: ${{ runner.temp }}/Talevault_*_google-play.aab
+          path: ${{ runner.temp }}/TaleVault_*_google-play.aab
 
   docker:
     runs-on: ubuntu-latest
@@ -233,5 +233,5 @@ jobs:
           # (…/releases/latest/download/Talevault-android.apk).
           cp "$apk" Talevault-android.apk
           cp "$exe" Talevault-windows-installer.exe
-          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "Talevault $VERSION" --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "TaleVault $VERSION" --generate-notes \
             "$exe" "$apk" Talevault-android.apk Talevault-windows-installer.exe latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )

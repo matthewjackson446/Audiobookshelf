@@ -49,7 +49,7 @@ class Updater(private val activity: Activity) {
       activity.startActivity(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
       )
-      return invoke.reject("Allow Talevault to install updates, then tap Update again.")
+      return invoke.reject("Allow TaleVault to install updates, then tap Update again.")
     }
     thread {
       try {
@@ -76,7 +76,7 @@ class Updater(private val activity: Activity) {
       c.instanceFollowRedirects = false
       c.connectTimeout = 15000
       c.readTimeout = 30000
-      c.setRequestProperty("User-Agent", "Talevault-Android")
+      c.setRequestProperty("User-Agent", "TaleVault-Android")
       when (c.responseCode) {
         in 200..299 -> return c.inputStream
         301, 302, 303, 307, 308 -> target = URL(target, c.getHeaderField("Location"))

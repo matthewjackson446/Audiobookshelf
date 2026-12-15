@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's Watcher.js and CronManager's library scan crons
 // (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: TypeScript; the scanner is called directly instead of through an event.

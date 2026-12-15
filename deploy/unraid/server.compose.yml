@@ -1,4 +1,4 @@
-# Talevault Server with the Talevault web app on one port, written by server.sh to $SHELF_APPDATA/$SERVER_NAME/docker-compose.yml.
+# TaleVault Server with the TaleVault web app on one port, written by server.sh to $SHELF_APPDATA/$SERVER_NAME/docker-compose.yml.
 # The library is mounted at the path the official container uses, so a restored backup's library folders resolve.
 # LIBRARY_MODE=ro (the default) keeps it read-only while the official server still runs on the same files.
 name: ${SERVER_NAME:-shelf}

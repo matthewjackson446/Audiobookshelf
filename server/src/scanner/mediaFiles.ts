@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's BookScanner/PodcastScanner.saveMetadataFile, CoverManager.saveEmbeddedCoverArt/
 // saveEbookCoverArt and ffmpegHelpers.extractCoverArt (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: TypeScript; ffmpeg runs directly instead of through fluent-ffmpeg.

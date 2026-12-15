@@ -1,5 +1,5 @@
-# Runs Talevault next to an existing Audiobookshelf container.
-# Open http://<host>:13380 for Talevault; the official UI stays on its own port.
+# Runs TaleVault next to an existing Audiobookshelf container.
+# Open http://<host>:13380 for TaleVault; the official UI stays on its own port.
 services:
   talevault:
     build: .

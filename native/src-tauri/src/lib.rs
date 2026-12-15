@@ -1,4 +1,4 @@
-//! Talevault for Windows and Android: one window showing your own Talevault server, plus what a browser tab can't do.
+//! TaleVault for Windows and Android: one window showing your own TaleVault server, plus what a browser tab can't do.
 //!
 //! The UI is the web app itself, loaded from the server address chosen on first run, so web app updates arrive
 //! with each deploy of the server. This shell only adds native pieces:
@@ -65,7 +65,7 @@ fn normalise_url(input: &str) -> Result<Url, String> {
     Url::parse(&url.origin().ascii_serialization()).map_err(|e| e.to_string())
 }
 
-/// The commands the Talevault page may call (and nothing else): see build.rs.
+/// The commands the TaleVault page may call (and nothing else): see build.rs.
 const PAGE_COMMANDS: &[&str] = &[
     "allow-app-info",
     "allow-reset-server",
@@ -83,7 +83,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "allow-native-download",
 ];
 
-/// Let the Talevault page at this origin call the shell's page commands.
+/// Let the TaleVault page at this origin call the shell's page commands.
 fn allow_remote<R: Runtime>(app: &AppHandle<R>, origin: &Url) -> tauri::Result<()> {
     let mut cap = CapabilityBuilder::new("shelf-remote")
         .remote(format!("{}/*", origin.as_str().trim_end_matches('/')))
@@ -380,7 +380,7 @@ pub fn run() {
             let settings = load_settings(&settings_path);
             app.manage(State { settings_path, update_url });
 
-            // The saved Talevault address, or the bundled setup page that asks for one.
+            // The saved TaleVault address, or the bundled setup page that asks for one.
             let start = match settings.server_url.as_deref().map(normalise_url) {
                 Some(Ok(origin)) => {
                     allow_remote(&handle, &origin)?;
@@ -396,9 +396,9 @@ pub fn run() {
             Ok(())
         })
         .on_page_load(|webview, payload| {
-            // If the saved Talevault didn't load (offline with nothing cached, wrong address, server down), the
+            // If the saved TaleVault didn't load (offline with nothing cached, wrong address, server down), the
             // WebView shows its own error page, which has no way out. Go back to the setup page instead, which
-            // offers to retry or change the address. Talevault's own page always has #app.
+            // offers to retry or change the address. TaleVault's own page always has #app.
             if payload.event() != PageLoadEvent::Finished || payload.url().host_str() == Some("tauri.localhost") {
                 return;
             }
@@ -418,5 +418,5 @@ pub fn run() {
             desktop::on_window_event(_window, _event);
         })
         .run(context)
-        .expect("error while running Talevault");
+        .expect("error while running TaleVault");
 }

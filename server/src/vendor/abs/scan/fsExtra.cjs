@@ -1,4 +1,4 @@
-// Talevault Server: the few fs-extra calls the copied scanner code makes, on node:fs/promises.
+// TaleVault Server: the few fs-extra calls the copied scanner code makes, on node:fs/promises.
 const fs = require('fs/promises')
 module.exports = {
   readFile: (p, ...a) => fs.readFile(p, ...a),

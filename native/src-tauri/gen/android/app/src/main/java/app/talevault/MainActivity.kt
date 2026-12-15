@@ -13,7 +13,7 @@ class MainActivity : TauriActivity() {
   private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Talevault is always dark, so the status and navigation bar icons are light.
+    // TaleVault is always dark, so the status and navigation bar icons are light.
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
   }

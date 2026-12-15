@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/xml/index.js (https://github.com/advplyr/audiobookshelf). The xml package, MIT (see LICENSE).
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/libs/xml/index.js (https://github.com/advplyr/audiobookshelf). The xml package, MIT (see LICENSE).
 // node-xml
 // SOURCE: https://github.com/dylang/node-xml
 // LICENSE: https://github.com/dylang/node-xml/blob/master/LICENSE

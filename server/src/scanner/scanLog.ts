@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's scanner/ScanLogger.js and scanner/LibraryScan.js and utils/index.js
 // secondsToTimestamp/elapsedPretty (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: TypeScript; logs go to the server's logger.

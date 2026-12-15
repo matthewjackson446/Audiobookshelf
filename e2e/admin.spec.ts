@@ -482,7 +482,7 @@ test('see server, library and yearly stats', async ({ page }) => {
   await expect(page.getByText(`books added, in ${new Date().getFullYear() - 1}`)).toBeVisible()
 })
 
-test('the review page says it needs Talevault Server', async ({ page }) => {
+test('the review page says it needs TaleVault Server', async ({ page }) => {
   await page.goto('/admin/review')
-  await expect(page.getByText('Review needs Talevault Server')).toBeVisible()
+  await expect(page.getByText('Review needs TaleVault Server')).toBeVisible()
 })

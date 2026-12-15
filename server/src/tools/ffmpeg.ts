@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's ffmpegHelpers (mergeAudioFiles, addCoverAndMetadataToFile, the ffmetadata file) and
 // TrackProgressMonitor (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: ffmpeg is spawned directly, with
 // the arguments fluent-ffmpeg builds, in place of fluent-ffmpeg.

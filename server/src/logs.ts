@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's Logger (socket listeners), LogManager and DailyLog (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: the lines come from pino (Fastify's logger), through this stream, instead of a Logger of its own.
 import fs from 'node:fs'

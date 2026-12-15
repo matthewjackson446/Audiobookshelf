@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
         manifest: {
-          name: 'Talevault',
-          short_name: 'Talevault',
+          name: 'TaleVault',
+          short_name: 'TaleVault',
           description: 'Listen to your own audiobook and podcast library',
           theme_color: '#1b1216',
           background_color: '#140d10',

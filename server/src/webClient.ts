@@ -1,5 +1,5 @@
-// Talevault Server: an Audiobookshelf-compatible server.
-// Serves the Talevault web client from the same port as the API, as the official server serves its own web client.
+// TaleVault Server: an Audiobookshelf-compatible server.
+// Serves the TaleVault web client from the same port as the API, as the official server serves its own web client.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ export function webClientDir(env = process.env) {
 }
 
 /**
- * Serves the built Talevault web client at / when there is one: its files, and its page for any other GET that isn't a
+ * Serves the built TaleVault web client at / when there is one: its files, and its page for any other GET that isn't a
  * server path (the client routes in the browser). Hashed assets are cached for good; the page, service worker and
  * manifest are revalidated so updates reach installed apps. Returns whether a client was found.
  */
@@ -24,7 +24,7 @@ export async function registerWebClient(app: FastifyInstance, dir: string, baseP
   if (!fs.existsSync(index)) return false
   if (basePath) {
     // The client is built for /, calling /api and the rest at the root.
-    app.log.warn(`[WebClient] Not served: the Talevault web client needs the server at / (ROUTER_BASE_PATH is "${basePath}")`)
+    app.log.warn(`[WebClient] Not served: the TaleVault web client needs the server at / (ROUTER_BASE_PATH is "${basePath}")`)
     return false
   }
   await app.register(fastifyStatic, {
@@ -50,6 +50,6 @@ export async function registerWebClient(app: FastifyInstance, dir: string, baseP
     // Fastify's own answer, as without the client.
     return reply.code(404).send({ message: `Route ${req.method}:${url} not found`, error: 'Not Found', statusCode: 404 })
   })
-  app.log.info(`[WebClient] Serving the Talevault web client from ${dir}`)
+  app.log.info(`[WebClient] Serving the TaleVault web client from ${dir}`)
   return true
 }

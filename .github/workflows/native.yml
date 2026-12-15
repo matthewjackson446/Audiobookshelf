@@ -77,6 +77,6 @@ jobs:
         run: chmod +x gradlew && ./gradlew :app:testUniversalDebugUnitTest --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: Talevault-android-apk
+          name: TaleVault-android-apk
           path: native/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           retention-days: 30

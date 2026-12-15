@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Talevault's home screen widget (designed in Shelf.pen, "Android · Widgets"): the book playing in [ShelfPlayer], its
+ * TaleVault's home screen widget (designed in Shelf.pen, "Android · Widgets"): the book playing in [ShelfPlayer], its
  * chapter, cover and controls; with nothing loaded, the last book, to carry on with one tap. 4×1 by default, 4×2
  * when made taller.
  *
@@ -72,7 +72,7 @@ class ShelfWidget : AppWidgetProvider() {
       val signature get() = "$key|$title|$chapter|$left|$playing|$loaded"
     }
 
-    /** Redraw every Talevault widget, if what it shows has changed (or always, with [force]). Main thread. */
+    /** Redraw every TaleVault widget, if what it shows has changed (or always, with [force]). Main thread. */
     fun update(context: Context, force: Boolean = false) {
       val app = context.applicationContext
       val manager = AppWidgetManager.getInstance(app)
@@ -104,7 +104,7 @@ class ShelfWidget : AppWidgetProvider() {
         )
       }
       val last = ShelfPlayer.prefs(context).getString("last", null)?.let { JSONObject(it) }
-      return if (last == null) Content(null, "Talevault", "Nothing playing", null, null, 0, false, false, null, null)
+      return if (last == null) Content(null, "TaleVault", "Nothing playing", null, null, 0, false, false, null, null)
       else Content(
         null, last.optString("title"), last.optString("author"), null, null, 0, false, false,
         last.optString("itemId"), last.optString("cover").takeIf { it.isNotEmpty() && it != "null" }
@@ -190,7 +190,7 @@ class ShelfWidget : AppWidgetProvider() {
           val c = URL(url).openConnection() as HttpURLConnection
           c.connectTimeout = 15000
           c.readTimeout = 30000
-          c.setRequestProperty("User-Agent", "Talevault-Android")
+          c.setRequestProperty("User-Agent", "TaleVault-Android")
           ServerApi.token(context)?.let { c.setRequestProperty("Authorization", "Bearer $it") }
           if (c.responseCode in 200..299) {
             val src = c.inputStream.use { BitmapFactory.decodeStream(it) }

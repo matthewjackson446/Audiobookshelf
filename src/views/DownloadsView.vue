@@ -57,7 +57,7 @@ const isPlaying = (itemId: string, episodeId: string | null) =>
         <template v-if="downloads.usage"> · {{ formatBytes(downloads.usage.used) }} used of {{ formatBytes(downloads.usage.quota) }} available</template>
       </p>
       <p v-if="!canStore" class="text-sm text-accent" data-testid="needs-https">
-        This address starts with http://, so Talevault can't open without a connection. To listen or read offline, use an https:// address.
+        This address starts with http://, so TaleVault can't open without a connection. To listen or read offline, use an https:// address.
       </p>
       <p v-if="waiting" class="text-sm text-accent">
         {{ waiting }} offline progress {{ waiting === 1 ? 'update' : 'updates' }} waiting to sync{{ online ? '…' : ' when you reconnect.' }}

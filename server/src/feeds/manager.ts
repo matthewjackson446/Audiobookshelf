@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's RssFeedManager and its Feed and FeedEpisode models
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: raw SQL in place of Sequelize. Feeds and episodes are plain objects shaped like the model instances, so

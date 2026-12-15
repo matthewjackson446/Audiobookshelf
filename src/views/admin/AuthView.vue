@@ -4,7 +4,7 @@ import { admin, type AuthSettings } from '@/api/admin'
 import Icon from '@/components/Icon.vue'
 
 // Authentication: how people sign in. Passwords always, and optionally OpenID Connect (single sign-on) for the
-// official apps. Talevault itself signs in with passwords only, so they can't be turned off from here.
+// official apps. TaleVault itself signs in with passwords only, so they can't be turned off from here.
 const settings = ref<AuthSettings | null>(null)
 const form = ref<AuthSettings | null>(null)
 const mobileUris = ref('')
@@ -160,7 +160,7 @@ const URLS: [keyof AuthSettings, string][] = [
         <h3 class="text-sm font-medium text-ink-300">Sign-in</h3>
         <div class="divide-y divide-ink-800 rounded-xl bg-ink-900">
           <div class="setting">
-            <span>Username and password<small class="block text-ink-500">Always on: Talevault signs in with passwords, so turning them off would lock everyone out of it.</small></span>
+            <span>Username and password<small class="block text-ink-500">Always on: TaleVault signs in with passwords, so turning them off would lock everyone out of it.</small></span>
             <span class="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-300">On</span>
           </div>
           <div class="setting">
