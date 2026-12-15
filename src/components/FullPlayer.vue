@@ -87,9 +87,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0b0b0d]" role="dialog" aria-label="Now playing">
+  <div class="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#12090d]" role="dialog" aria-label="Now playing">
     <img v-if="cover" :src="cover" alt="" class="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
-    <div class="absolute inset-0 bg-gradient-to-b from-[#0b0b0d]/50 to-[#0b0b0d]/95" />
+    <div class="absolute inset-0 bg-gradient-to-b from-[#12090d]/50 to-[#12090d]/95" />
 
     <!-- Top bar -->
     <div class="relative flex items-center gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-10 lg:pt-5">

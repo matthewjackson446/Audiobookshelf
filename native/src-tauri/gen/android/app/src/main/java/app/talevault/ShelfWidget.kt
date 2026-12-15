@@ -46,8 +46,8 @@ class ShelfWidget : AppWidgetProvider() {
     private const val ACTION = "app.talevault.WIDGET"
     private const val SKIP = "skip"
     private const val TOGGLE = "toggle"
-    private const val ACCENT = 0xFFF5B041.toInt()
-    private const val ON_ACCENT = 0xFF16120A.toInt()
+    private const val ACCENT = 0xFFFF7D6B.toInt()
+    private const val ON_ACCENT = 0xFF2A0B08.toInt()
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -125,7 +125,7 @@ class ShelfWidget : AppWidgetProvider() {
       v.setTextViewText(R.id.title, c.title)
       if (large) {
         v.setTextViewText(R.id.hint, if (c.loaded) c.chapter ?: c.left ?: "" else "Continue listening")
-        v.setTextColor(R.id.hint, if (c.loaded) ACCENT else 0xFF6B6B76.toInt())
+        v.setTextColor(R.id.hint, if (c.loaded) ACCENT else 0xFF98838A.toInt())
         v.setTextViewText(R.id.subtitle, c.author)
         v.setViewVisibility(R.id.progress, if (c.loaded) android.view.View.VISIBLE else android.view.View.INVISIBLE)
         v.setProgressBar(R.id.progress, 1000, c.progress, false)
