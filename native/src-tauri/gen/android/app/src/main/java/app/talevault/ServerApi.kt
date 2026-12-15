@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import android.content.Context
 import android.webkit.CookieManager
@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Requests to the Shelf server from the native side (progress sync, starting a session to resume, downloads),
+ * Requests to the Talevault server from the native side (progress sync, starting a session to resume, downloads),
  * with the token the page last gave [ShelfPlayer]. An expired token is refreshed with the refresh-token cookie the
  * page's sign-in left in the WebView, as the page itself does, and the page is handed the new token.
  */
@@ -44,7 +44,7 @@ object ServerApi {
     c.requestMethod = method
     c.connectTimeout = 15000
     c.readTimeout = 30000
-    c.setRequestProperty("User-Agent", "Shelf-Android")
+    c.setRequestProperty("User-Agent", "Talevault-Android")
     if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
     if (body != null) {
       c.doOutput = true
@@ -65,7 +65,7 @@ object ServerApi {
     c.requestMethod = "POST"
     c.connectTimeout = 15000
     c.readTimeout = 30000
-    c.setRequestProperty("User-Agent", "Shelf-Android")
+    c.setRequestProperty("User-Agent", "Talevault-Android")
     c.setRequestProperty("x-refresh-token", refresh)
     if (c.responseCode !in 200..299) return null
     val user = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("user") ?: return null

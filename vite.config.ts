@@ -20,9 +20,9 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
         manifest: {
-          name: 'Shelf',
-          short_name: 'Shelf',
-          description: 'Listen to your Audiobookshelf library',
+          name: 'Talevault',
+          short_name: 'Talevault',
+          description: 'Listen to your own audiobook and podcast library',
           theme_color: '#141416',
           background_color: '#0e0e10',
           display: 'standalone',

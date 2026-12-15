@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's scanner/BookScanner.js and the metadata file scanners (OpfFileScanner,
 // NfoFileScanner, AbsMetadataFileScanner) (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.
 // Changes: TypeScript and raw SQL in place of Sequelize; no in-memory filter-data cache (lookups go to the

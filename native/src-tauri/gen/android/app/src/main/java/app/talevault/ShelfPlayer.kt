@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -38,7 +38,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /**
- * Shelf's audio player on Android: ExoPlayer, run by [PlaybackService], driven by the page through
+ * Talevault's audio player on Android: ExoPlayer, run by [PlaybackService], driven by the page through
  * [ShelfPlugin.player] and reporting back through `window.shelfDesktop.nativeState`.
  *
  * It owns the listening session: progress is synced to the server as the official apps do (first after 20 s of
@@ -186,7 +186,7 @@ class ShelfPlayer(private val context: Context) {
     prefs.edit().putString("last", lastJson(b, startAt).toString()).apply()
 
     val http = DefaultHttpDataSource.Factory()
-      .setUserAgent("Shelf-Android")
+      .setUserAgent("Talevault-Android")
       .setAllowCrossProtocolRedirects(true)
       .setDefaultRequestProperties(token()?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap())
     val data = DefaultDataSource.Factory(context, http)
@@ -626,7 +626,7 @@ class ShelfPlayer(private val context: Context) {
       try {
         val path = if (episodeId != null) "$itemId/play/$episodeId" else "$itemId/play"
         api("POST", "$it/api/items/$path", JSONObject()
-          .put("deviceInfo", JSONObject().put("clientName", "Shelf Android").put("deviceId", prefs.getString("deviceId", "") ?: ""))
+          .put("deviceInfo", JSONObject().put("clientName", "Talevault Android").put("deviceId", prefs.getString("deviceId", "") ?: ""))
           .put("supportedMimeTypes", JSONArray(listOf("audio/mpeg", "audio/mp4", "audio/aac", "audio/flac", "audio/ogg", "audio/opus", "audio/x-m4b", "audio/webm", "audio/wav")))
           .put("mediaPlayer", "exoplayer").put("forceDirectPlay", true))
       } catch (e: IOException) {

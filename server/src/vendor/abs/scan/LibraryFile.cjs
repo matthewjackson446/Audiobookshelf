@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/objects/files/LibraryFile.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/objects/files/LibraryFile.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const Path = require('path')
 const { getFileTimestampsWithIno, filePathToPOSIX } = require('./fileUtils.cjs')

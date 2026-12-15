@@ -1,7 +1,7 @@
 # Publishes a release when a version tag is pushed (git tag v1.2.3 && git push origin v1.2.3):
 # - the Windows installer and the Android APK, both able to update themselves from this repository's releases,
 # - latest.json, the update feed both apps read,
-# - a Docker image of the web app at ghcr.io/<owner>/shelf.
+# - a Docker image of the web app at ghcr.io/<owner>/talevault.
 #
 # Signing (see README "Releases"): without the secrets, the apps still build but don't update themselves, and the
 # APK is signed with a throwaway debug key.
@@ -126,11 +126,11 @@ jobs:
           TAURI_CONFIG: ${{ needs.config.outputs.tauri }}
         run: |
           npx tauri android build --apk --config "$TAURI_CONFIG"
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$RUNNER_TEMP/Shelf_${{ needs.config.outputs.version }}_android.apk"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$RUNNER_TEMP/Talevault_${{ needs.config.outputs.version }}_android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: ${{ runner.temp }}/Shelf_*_android.apk
+          path: ${{ runner.temp }}/Talevault_*_android.apk
 
   docker:
     runs-on: ubuntu-latest
@@ -149,7 +149,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/shelf
+          images: ghcr.io/${{ github.repository_owner }}/talevault
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -202,8 +202,8 @@ jobs:
             > latest.json
           cat latest.json
           # The same files under names that don't change between releases, for the web app's download links
-          # (…/releases/latest/download/Shelf-android.apk).
-          cp "$apk" Shelf-android.apk
-          cp "$exe" Shelf-windows-installer.exe
-          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "Shelf $VERSION" --generate-notes \
-            "$exe" "$apk" Shelf-android.apk Shelf-windows-installer.exe latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )
+          # (…/releases/latest/download/Talevault-android.apk).
+          cp "$apk" Talevault-android.apk
+          cp "$exe" Talevault-windows-installer.exe
+          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --title "Talevault $VERSION" --generate-notes \
+            "$exe" "$apk" Talevault-android.apk Talevault-windows-installer.exe latest.json $( [ -f "$exe.sig" ] && echo "$exe.sig" )

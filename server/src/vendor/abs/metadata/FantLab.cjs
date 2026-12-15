@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/providers/FantLab.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios is ./axios.cjs, the server's stand-in (same proxy and response handling).
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/providers/FantLab.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: axios is ./axios.cjs, the server's stand-in (same proxy and response handling).
 const axios = require('./axios.cjs')
 const Logger = require('../scan/logger.cjs')
 

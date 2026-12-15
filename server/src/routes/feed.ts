@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's RssFeedManager.getFeed/getFeedCover/getFeedItem (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 import fs from 'node:fs'
 import path from 'node:path'

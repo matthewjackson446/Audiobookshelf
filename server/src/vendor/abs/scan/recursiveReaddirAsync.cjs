@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/libs/recursiveReaddirAsync/index.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/recursiveReaddirAsync/index.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0 (this file: see LICENSE beside it). Changes: require paths.
 "use strict";
 /**

@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

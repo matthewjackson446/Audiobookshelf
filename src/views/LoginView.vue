@@ -32,7 +32,7 @@ onMounted(async () => {
       username.value = 'root'
     }
   } catch {
-    error.value = 'Cannot reach the Audiobookshelf server.'
+    error.value = 'Cannot reach the server.'
   }
 })
 
@@ -63,8 +63,8 @@ async function submit() {
       <div class="flex items-center gap-3">
         <img src="/icon.svg" class="h-10 w-10" alt="" />
         <div>
-          <h1 class="text-xl font-semibold">Shelf</h1>
-          <p class="text-xs text-ink-500">for Audiobookshelf<template v-if="serverVersion"> · server v{{ serverVersion }}</template></p>
+          <h1 class="text-xl font-semibold">Talevault</h1>
+          <p class="text-xs text-ink-500">Your audiobooks and podcasts<template v-if="serverVersion"> · server v{{ serverVersion }}</template></p>
         </div>
       </div>
       <p v-if="setup" class="text-sm text-ink-300">Welcome. This server is new: create its root account, which can manage everything.</p>

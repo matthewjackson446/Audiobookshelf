@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import android.graphics.Color
 import android.os.Bundle
@@ -13,7 +13,7 @@ class MainActivity : TauriActivity() {
   private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Shelf is always dark, so the status and navigation bar icons are light.
+    // Talevault is always dark, so the status and navigation bar icons are light.
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
   }

@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's utils/index.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 import type { FastifyRequest } from 'fastify'
 

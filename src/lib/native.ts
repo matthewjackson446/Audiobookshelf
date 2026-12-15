@@ -28,8 +28,8 @@ const releasesRepo = (import.meta.env.VITE_RELEASES_REPO as string | undefined)?
 export const appDownloads =
   releasesRepo && !isNative
     ? {
-        android: `https://github.com/${releasesRepo}/releases/latest/download/Shelf-android.apk`,
-        windows: `https://github.com/${releasesRepo}/releases/latest/download/Shelf-windows-installer.exe`,
+        android: `https://github.com/${releasesRepo}/releases/latest/download/Talevault-android.apk`,
+        windows: `https://github.com/${releasesRepo}/releases/latest/download/Talevault-windows-installer.exe`,
         releases: `https://github.com/${releasesRepo}/releases/latest`,
         /** The app for the device this page is open on comes first. */
         thisDevice: /Android/i.test(navigator.userAgent) ? 'android' : /Windows/i.test(navigator.userAgent) ? 'windows' : null

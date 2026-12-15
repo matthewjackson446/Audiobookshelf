@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Shelf",
+  "productName": "Talevault",
   "version": "0.1.0",
-  "identifier": "io.github.shelfclient",
+  "identifier": "app.talevault",
   "build": {
     "frontendDist": "../setup"
   },
@@ -24,11 +24,12 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "publisher": "Shelf",
-    "shortDescription": "Listen to your Audiobookshelf library",
+    "publisher": "Talevault",
+    "shortDescription": "Listen to your own audiobook and podcast library",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./installer-hooks.nsh"
       }
     }
   }

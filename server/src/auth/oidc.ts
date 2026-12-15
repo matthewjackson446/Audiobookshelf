@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's OidcAuthStrategy and the OpenID parts of Auth.js and models/User.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: the OpenID Connect client is our own (discovery,
 // PKCE, the code exchange, ID token checks against the provider's JWKS with node:crypto, userinfo) instead of

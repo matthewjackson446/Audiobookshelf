@@ -34,7 +34,7 @@ jobs:
       - run: npx tauri build
       - uses: actions/upload-artifact@v4
         with:
-          name: Shelf-windows-installer
+          name: Talevault-windows-installer
           path: native/src-tauri/target/release/bundle/nsis/*-setup.exe
           retention-days: 30
 
@@ -77,6 +77,6 @@ jobs:
         run: chmod +x gradlew && ./gradlew :app:testUniversalDebugUnitTest --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: Shelf-android-apk
+          name: Talevault-android-apk
           path: native/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           retention-days: 30

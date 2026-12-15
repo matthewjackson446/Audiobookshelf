@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's UserController and MeController.updatePassword (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: Fastify routes and raw SQL in place of Express and Sequelize.
 import { randomUUID } from 'node:crypto'

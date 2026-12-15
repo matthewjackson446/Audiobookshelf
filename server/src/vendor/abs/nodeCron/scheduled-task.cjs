@@ -1,10 +1,10 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/scheduled-task.js (node-cron, ISC; see LICENSE).
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/nodeCron/scheduled-task.js (node-cron, ISC; see LICENSE).
 'use strict';
 
 const EventEmitter = require('events');
 const Task = require('./task.cjs');
 const Scheduler = require('./scheduler.cjs');
-const getId = () => require('crypto').randomUUID() // Shelf: in place of upstream's utils.getId
+const getId = () => require('crypto').randomUUID() // Talevault: in place of upstream's utils.getId
 
 class ScheduledTask extends EventEmitter {
     constructor(cronExpression, func, options) {

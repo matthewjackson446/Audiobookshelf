@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/index.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/index.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // The helpers the metadata providers and finders use.
 const levenshteinDistance = (str1, str2, caseSensitive = false) => {
   str1 = String(str1)

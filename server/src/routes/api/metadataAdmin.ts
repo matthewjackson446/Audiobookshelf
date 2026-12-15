@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's AuthorController (update, delete, uploadImage, deleteImage, match), AuthorFinder.saveAuthorImage, SeriesController.update
 // and MiscController (renameTag, deleteTag, renameGenre, deleteGenre) (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: Fastify routes and raw SQL in place of Express and Sequelize.

@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's CollectionController and PlaylistController (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Changes: Fastify routes and raw SQL in place of Express and Sequelize.
 import { feedToOldJSON } from '../../feeds/manager.js'

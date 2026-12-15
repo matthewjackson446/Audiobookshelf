@@ -1,7 +1,7 @@
-# Shelf Server: plan
+# Talevault Server: plan
 
 A replacement for the official Audiobookshelf server, written from scratch in TypeScript, that speaks the same
-API. Shelf, the official Android/iOS apps and third-party clients point at it without changes. It then improves
+API. Talevault, the official Android/iOS apps and third-party clients point at it without changes. It then improves
 on the scanner, metadata, admin and operations.
 
 This reverses the "leave the official server alone" decision in [../PROPOSAL.md](../PROPOSAL.md) (Option D). The
@@ -16,9 +16,9 @@ The plan below is shaped to keep that cost down.
 | Existing data | **One-way import** from upstream's `absdatabase.sqlite`. Run both servers side by side on the same media until we trust it. |
 | Schema | **Upstream's v2.38.0 schema is our starting point**, copied exactly (tables, indexes, triggers). Import is then a row copy, and upstream's queries port directly. Our improvements add tables and columns in later migrations; they never change upstream's. *(Decided in milestone 1, replacing "our own schema".)* |
 | Stack | **Node 22 + TypeScript.** Fastify, socket.io 4, SQLite through `better-sqlite3` with plain SQL (Postgres later), ffmpeg/ffprobe for media, Vitest for tests. |
-| Improvements first | Scanner, metadata, admin UI in Shelf, ops and reliability. |
+| Improvements first | Scanner, metadata, admin UI in Talevault, ops and reliability. |
 | Licence | GPL-3.0-or-later, as the rest of this repo. Upstream is GPL-3.0 too, so porting its logic is allowed; ported files say so in a header. |
-| Where | `server/` in this repo, its own `package.json`, its own Docker image. Shares API types with the Shelf client. |
+| Where | `server/` in this repo, its own `package.json`, its own Docker image. Shares API types with the Talevault client. |
 
 ## What upstream is (v2.38.0, read 2026-12-04)
 - About 53,000 lines of server JavaScript (plus 40,000 lines of vendored libraries), Express + Sequelize + SQLite.
@@ -36,10 +36,10 @@ The plan below is shaped to keep that cost down.
 
 ## How we keep compatibility honest
 1. **Contract tests against the real thing.** The e2e Docker setup already runs a disposable upstream server
-   (`e2e/start-abs.sh`). A recorder replays the same requests against upstream and against Shelf Server and diffs
+   (`e2e/start-abs.sh`). A recorder replays the same requests against upstream and against Talevault Server and diffs
    the JSON (ignoring ids and timestamps). A route is only ticked in the parity checklist when its contract test
    passes.
-2. **Shelf's own e2e suite** runs against both servers in CI.
+2. **Talevault's own e2e suite** runs against both servers in CI.
 3. **Official Android app smoke test** on the emulator (see the Android build notes): sign in, browse, play, sync.
 4. **Upstream watch.** The existing `upstream-watch.yml` workflow flags each upstream release. For the server we
    add: diff upstream's routers and models between tags and list route/field changes in the issue.
@@ -51,7 +51,7 @@ The plan below is shaped to keep that cost down.
 - **Metadata:** provider chain with confidence scores (Audible/Audnexus, Hardcover, OpenLibrary, Google Books,
   iTunes for podcasts), chapter lookup by ASIN, best-cover picking by resolution, series order fixes, a match
   review queue instead of silent overwrites, and per-field locks.
-- **Admin UI in Shelf:** users and permissions, libraries and folders, scans and their logs, server settings,
+- **Admin UI in Talevault:** users and permissions, libraries and folders, scans and their logs, server settings,
   backups, notifications, API keys, the duplicate and match review queues. The old Nuxt UI is no longer needed.
 - **Ops:** structured JSON logs, `/metrics` (Prometheus), real readiness/liveness checks, scheduled backups with
   retention and a tested restore, lower memory (no whole-library in-memory caches), graceful shutdown that saves
@@ -62,14 +62,14 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
 
 0. **Skeleton.** Fastify app, config (env + CLI, same `CONFIG_PATH`/`METADATA_PATH`/`PORT` as upstream), JSON
    logging, SQLite with migrations, `/status`, `/ping`, `/healthcheck`, Dockerfile, CI job. *(done)*
-1. **Import and sign in.** Upstream's schema for all 25 tables. `shelf-server import` copies an
+1. **Import and sign in.** Upstream's schema for all 25 tables. `talevault-server import` copies an
    `absdatabase.sqlite` (users with their bcrypt hashes, the token secret so existing app sign-ins keep working,
    and every other table). `/init`, `/login`, `/logout`, `/auth/refresh` with refresh-token rotation and its grace
    period, access tokens, legacy tokens and API keys, `/api/authorize`, `/api/me`, `/api/api-keys`, login rate
    limiting, socket.io `auth`/`init`. Contract tests against a live official server. *(done; OpenID moves to 8)*
 2. **Browse (read-only).** Libraries, items, the personalised shelves, filters/sorts/pagination (the hard part:
    upstream's `libraryItemsBookFilters` and friends), series, authors, narrators, genres, tags, search,
-   collections and playlists (read), covers (with resizing and cache). Shelf runs fully against it for browsing. *(done: 23 GET routes, 461 contract checks against the
+   collections and playlists (read), covers (with resizing and cache). Talevault runs fully against it for browsing. *(done: 23 GET routes, 461 contract checks against the
    official server; deliberate differences are listed in the parity checklist)*
 3. **Playback and progress.** `/api/items/:id/play`, sessions, direct play with range requests, HLS transcoding
    via ffmpeg, progress and bookmarks, session sync (including offline sessions from the apps), listening stats,
@@ -82,7 +82,7 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    contract groups that put back what they change; cover and author-image URLs are fetched through an SSRF
    guard; uploads keep upstream's post-release safety rules)*
 5. **Scanner.** Folder scan for books and podcasts (audio tags, OPF, NFO, `metadata.json`, folder names), the
-   watcher, and the incremental index. From here Shelf Server can run without a prior upstream database.
+   watcher, and the incremental index. From here Talevault Server can run without a prior upstream database.
    *(done: library, item and batch scans, the watcher (and `/api/watcher/update`), scan crons, tasks and their
    socket events, raw ffprobe. Upstream's parsers and file objects are vendored as-is; its scanners are ported to
    raw SQL. A contract test scans a corpus covering every metadata source and naming rule on both servers and
@@ -112,8 +112,8 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    tests compare feeds, shares, backups, notifications and email (against fake Apprise and SMTP servers in the
    official server's container), tools (probing the encoded files), and auth settings and the OpenID routes with the
    official server; whole OpenID sign-ins, web and mobile, run against a fake provider in the unit tests.)*
-9. **Admin UI in Shelf** (can start alongside 4 and grow with each milestone).
-   *(started 2026-12-07: Administration in the Shelf client, for admin and root accounts, designed in `Shelf.pen`
+9. **Admin UI in Talevault** (can start alongside 4 and grow with each milestone).
+   *(started 2026-12-07: Administration in the Talevault client, for admin and root accounts, designed in `Shelf.pen`
    (`Desktop · Admin · Users`, `· Edit User`, `· Libraries`, `Mobile · Admin · Users`). Done: users (create, edit,
    permissions, library access, disable, delete, who is online), libraries (create with a server folder picker,
    edit folders and settings, scan and full rescan with live results, reorder, delete) and server settings
@@ -122,14 +122,14 @@ Each milestone ends with its routes ticked in the checklist, contract tests pass
    close; history by account, sorted, paged, with delete), API keys (make, shown once, on/off, delete),
    notifications (Apprise address, add and edit with template details, on/off, test, delete) and email (SMTP,
    test email, e-readers and who may send to them), authentication (sign-in page message; OpenID details filled in
-   from the issuer, on and off, for the official apps, since Shelf itself still signs in with passwords) and open
+   from the issuer, on and off, for the official apps, since Talevault itself still signs in with passwords) and open
    RSS feeds (copy address, close), stats (server totals, a library in detail, a year in review) and metadata
    (rename, merge and delete tags and genres; custom metadata providers). `e2e/admin.spec.ts` runs them against the
-   official server. The review queues are Shelf Server's own (`/api/shelf/review/*`, kept in
+   official server. The review queues are Talevault Server's own (`/api/shelf/review/*`, kept in
    `metadata/shelf/review.json`, not the database): possible duplicates by title and author, ASIN or ISBN, folders
    whose files are tagged as several books, each dismissable or deletable; and matches found in the background,
    shown field by field, written only for the fields ticked. Against the official server the page says it needs
-   Shelf Server.)*
+   Talevault Server.)*
 10. **Cut over** on Unraid: run against a copy of the real library for a few weeks, then switch.
     *(trial ran 2026-12-07 to 12-08 next to the official container on an imported copy of its data. Since 2026-12-08
     `deploy/unraid/server.sh` runs the committed server with the web app as the main `shelf` container on port 13380,

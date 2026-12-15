@@ -1,4 +1,4 @@
-// Shelf Server: Audiobookshelf's own tests for this code (https://github.com/advplyr/audiobookshelf,
+// Talevault Server: Audiobookshelf's own tests for this code (https://github.com/advplyr/audiobookshelf,
 // test/server/utils/parsers/parseOpfMetadata.test.js), GPL-3.0. Changes: Vitest instead of Mocha and Chai, and the paths of the copied code.
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'

@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/generators/abmetadataGenerator.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/generators/abmetadataGenerator.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const Logger = require('./logger.cjs')
 const parseSeriesString = require('./parseSeriesString.cjs')

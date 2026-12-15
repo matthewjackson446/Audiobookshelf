@@ -25,6 +25,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const docker = (...args: string[]) => execFileSync('docker', args, { env: dockerEnv, encoding: 'utf8' })
 const SERVER_ADDRESS = 'http://feeds.example'
 type Side = 'theirs' | 'mine'
+/** A feed without an author: upstream names its own developer, we use the feed's title (docs/api-parity.md). */
+const titleAsAuthor = (xml: string) => {
+  const title = /<channel><title><!\[CDATA\[(.*?)\]\]><\/title>/.exec(xml)?.[1] ?? ''
+  return xml.replace(/<((?:itunes:)?author)>advplyr</g, (_, tag) => `<${tag}>${title}<`)
+}
 
 describe.skipIf(!run)('sharing contract', () => {
   let details: ReturnType<typeof absDetails>
@@ -467,7 +472,7 @@ describe.skipIf(!run)('sharing contract', () => {
       }
       expect(r.m.status, slug).toBe(r.t.status)
       expect(r.m.type, slug).toBe(r.t.type)
-      expect(normaliseText(r.m.body), slug).toBe(normaliseText(r.t.body))
+      expect(normaliseText(r.m.body), slug).toBe(normaliseText(titleAsAuthor(r.t.body)))
       expect(r.t.body).toContain('<enclosure')
       if (slug === 'contract-item') expect(r.t.body).toContain('Chapter 2')
     }
@@ -524,7 +529,7 @@ describe.skipIf(!run)('sharing contract', () => {
         t: await feedXml('theirs', slug),
         m: await feedXml('mine', slug)
       }
-      expect(normaliseText(r.m.body), slug).toBe(normaliseText(r.t.body))
+      expect(normaliseText(r.m.body), slug).toBe(normaliseText(titleAsAuthor(r.t.body)))
       if (slug === 'contract-item') expect(r.t.body).toContain('Two Tracks Renamed')
     }
     // A book leaving the collection drops its episodes.
@@ -533,7 +538,7 @@ describe.skipIf(!run)('sharing contract', () => {
       t: await feedXml('theirs', 'contract-collection'),
       m: await feedXml('mine', 'contract-collection')
     }
-    expect(normaliseText(r.m.body)).toBe(normaliseText(r.t.body))
+    expect(normaliseText(r.m.body)).toBe(normaliseText(titleAsAuthor(r.t.body)))
     const feeds = await learnFeeds()
     sameResponse(feeds, 'feeds after rebuilding')
     const collectionFeed = feeds.t.body.feeds.find((f: any) => f.slug === 'contract-collection')

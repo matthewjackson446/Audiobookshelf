@@ -1,11 +1,11 @@
 # API parity checklist
 
-Every route the official server (v2.38.0) registers, generated from its routers. Tick a route when Shelf Server
+Every route the official server (v2.38.0) registers, generated from its routers. Tick a route when Talevault Server
 serves it with the same request and response shape, and a test covers it. Routes marked (contract) are also
 compared against a live official server by `npm run test:contract`.
 
 ## Deliberate differences
-Where upstream's behaviour is undefined or plainly a bug, Shelf Server picks something predictable. Each is
+Where upstream's behaviour is undefined or plainly a bug, Talevault Server picks something predictable. Each is
 allowed for in the contract tests, and listed here.
 
 - **Order of tied rows.** Upstream sends rows that tie on the sort key (and every row of an unsorted list) in
@@ -30,6 +30,7 @@ allowed for in the contract tests, and listed here.
   so listening to a series again (every later book still finished from the first time) showed its last book, or
   nothing. We show the book after the most recently finished one, finished before or not; when nothing follows
   it, upstream's pick (a skipped book). `total` counts the series with a book to show.
+- **RSS feeds without an author use the feed's title.** Upstream fills in `advplyr`, its developer's name.
 - **Session lists tie-break on rowid**, so admin session pages are stable when sort keys tie.
 - **Transcoding runs ffmpeg directly**, not through fluent-ffmpeg, with upstream's arguments, segment length and
   playlist; segments come out byte-for-byte the same size.

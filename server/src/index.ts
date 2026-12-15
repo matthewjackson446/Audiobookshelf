@@ -11,10 +11,10 @@ const config = loadConfig(argv)
 const db = openDatabase(path.join(config.configPath, 'shelf.sqlite'))
 
 if (argv[0] === 'import') {
-  // shelf-server import <path to absdatabase.sqlite> [--force] [-c config] [-m metadata]
+  // talevault-server import <path to absdatabase.sqlite> [--force] [-c config] [-m metadata]
   const source = argv[1] && !argv[1].startsWith('-') ? path.resolve(argv[1]) : undefined
   if (!source) {
-    console.error('Usage: shelf-server import <absdatabase.sqlite> [--force]')
+    console.error('Usage: talevault-server import <absdatabase.sqlite> [--force]')
     process.exit(2)
   }
   try {
@@ -37,7 +37,7 @@ const { app } = await buildApp(config, db)
 
 app.log.info(
   { configPath: config.configPath, metadataPath: config.metadataPath, basePath: config.routerBasePath || '/' },
-  `Shelf Server ${SHELF_SERVER_VERSION} (Audiobookshelf API ${COMPAT_SERVER_VERSION})`
+  `Talevault Server ${SHELF_SERVER_VERSION} (Audiobookshelf API ${COMPAT_SERVER_VERSION})`
 )
 
 async function shutdown(signal: string) {

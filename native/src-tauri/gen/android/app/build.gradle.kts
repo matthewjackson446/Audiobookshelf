@@ -35,10 +35,10 @@ android {
         }
     }
     compileSdk = 37
-    namespace = "io.github.shelfclient"
+    namespace = "app.talevault"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "io.github.shelfclient"
+        applicationId = "app.talevault"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/utils/prober.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/prober.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const ffprobe = require('./nodeFfprobe.cjs')
 const MediaProbeData = require('./MediaProbeData.cjs')

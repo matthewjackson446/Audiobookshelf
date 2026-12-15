@@ -81,7 +81,7 @@ async function logout() {
       <aside class="hidden w-58 shrink-0 flex-col gap-5 overflow-y-auto border-r border-ink-800 bg-ink-900 px-3 pt-5 pb-4 md:flex">
         <RouterLink to="/" class="flex items-center gap-2.5 px-2 text-base font-bold tracking-tight">
           <img src="/icon.svg" class="h-6.5 w-6.5" alt="" />
-          Shelf
+          Talevault
         </RouterLink>
         <nav class="flex flex-col gap-0.5 text-[13px]" aria-label="Main">
           <RouterLink to="/" class="nav-link" exact-active-class="nav-active"><Icon name="home" class="nav-icon" />Home</RouterLink>

@@ -21,7 +21,7 @@
     android:layout_weight="1"
     android:orientation="vertical">
     <TextView android:id="@+id/hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFF5B041" android:textSize="12sp" android:textStyle="bold" />
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFECEAE6" android:textSize="16sp" android:textStyle="bold" android:text="Shelf" />
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFECEAE6" android:textSize="16sp" android:textStyle="bold" android:text="Talevault" />
     <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFA9A9B3" android:textSize="12sp" />
     <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
     <ProgressBar

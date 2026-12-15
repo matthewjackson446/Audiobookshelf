@@ -1,8 +1,8 @@
 {
-  "name": "shelf-native",
+  "name": "talevault-native",
   "private": true,
   "version": "0.1.0",
-  "description": "Windows and Android apps for Shelf: a Tauri shell around your own Shelf server",
+  "description": "Windows and Android apps for Talevault: a Tauri shell around your own Talevault server",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "tauri": "tauri",

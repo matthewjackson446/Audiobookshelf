@@ -1,4 +1,4 @@
-package io.github.shelfclient
+package app.talevault
 
 import android.Manifest
 import android.app.Activity
@@ -30,7 +30,7 @@ class CheckArgs {
 }
 
 /**
- * The Android half of the Shelf app (see src/mobile.rs): the page's media state drives [PlaybackService], its
+ * The Android half of the Talevault app (see src/mobile.rs): the page's media state drives [PlaybackService], its
  * downloads drive [DownloadService], and the
  * self-updater checks the release feed (latest.json) and hands a newer APK to the system installer. Android only
  * installs it if it is signed with the same key as the installed app.
@@ -128,7 +128,7 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
-  /** Android 13+ shows the download notification only once Shelf may post notifications. Asked on the first download. */
+  /** Android 13+ shows the download notification only once Talevault may post notifications. Asked on the first download. */
   private fun askForNotifications() {
     if (askedNotifications || Build.VERSION.SDK_INT < 33) return
     askedNotifications = true
@@ -166,12 +166,12 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
       activity.startActivity(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
       )
-      return invoke.reject("Allow Shelf to install updates, then tap Update again.")
+      return invoke.reject("Allow Talevault to install updates, then tap Update again.")
     }
     thread {
       try {
         val dir = File(activity.cacheDir, "updates").apply { mkdirs() }
-        val file = File(dir, "shelf.apk")
+        val file = File(dir, "talevault.apk")
         get(url).use { input -> file.outputStream().use { input.copyTo(it) } }
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW)
@@ -193,7 +193,7 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
       c.instanceFollowRedirects = false
       c.connectTimeout = 15000
       c.readTimeout = 30000
-      c.setRequestProperty("User-Agent", "Shelf-Android")
+      c.setRequestProperty("User-Agent", "Talevault-Android")
       when (c.responseCode) {
         in 200..299 -> return c.inputStream
         301, 302, 303, 307, 308 -> target = URL(target, c.getHeaderField("Location"))

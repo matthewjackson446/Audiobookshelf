@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/objects/files/AudioFile.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/objects/files/AudioFile.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const { AudioMimeType } = require('./constants.cjs')
 const AudioMetaTags = require('./AudioMetaTags.cjs')

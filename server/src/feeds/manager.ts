@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's RssFeedManager and its Feed and FeedEpisode models
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: raw SQL in place of Sequelize. Feeds and episodes are plain objects shaped like the model instances, so
@@ -254,8 +254,8 @@ function episodeRSSData(e: FeedEpisode, hostPrefix: string) {
 export function buildFeedXml(f: Feed, hostPrefix: string): string {
   const customElements: Record<string, unknown>[] = [
     { language: f.language || 'en' },
-    { author: f.author || 'advplyr' },
-    { 'itunes:author': f.author || 'advplyr' },
+    { author: f.author || f.title },
+    { 'itunes:author': f.author || f.title },
     { 'itunes:type': f.podcastType || 'serial' },
     { 'itunes:image': { _attr: { href: `${hostPrefix}${f.imageURL}` } } },
     { 'itunes:explicit': !!f.explicit }

@@ -1,4 +1,4 @@
-// Shelf Server: mime-types' lookup() for the audio extensions a feed enclosure can have (false otherwise, as mime-types).
+// Talevault Server: mime-types' lookup() for the audio extensions a feed enclosure can have (false otherwise, as mime-types).
 const types = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', m4b: 'audio/mp4', mp4: 'video/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg',
   opus: 'audio/ogg', flac: 'audio/x-flac', wav: 'audio/wav', webm: 'video/webm', webma: undefined, mka: 'audio/x-matroska',

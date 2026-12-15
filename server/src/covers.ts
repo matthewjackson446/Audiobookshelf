@@ -1,4 +1,4 @@
-// Shelf Server: an Audiobookshelf-compatible server.
+// Talevault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's CoverManager (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: synchronous fs calls and our own image sniffing in place of fs-extra and image-type.
 import fs from 'node:fs'

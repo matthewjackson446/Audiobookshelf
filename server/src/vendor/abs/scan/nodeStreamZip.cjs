@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/libs/nodeStreamZip/index.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/nodeStreamZip/index.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0 (this file: see LICENSE beside it). Changes: require paths.
 /**
  * @license node-stream-zip | (c) 2020 Antelle | https://github.com/antelle/node-stream-zip/blob/master/LICENSE

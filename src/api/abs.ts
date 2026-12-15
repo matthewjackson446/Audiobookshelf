@@ -93,7 +93,7 @@ export const abs = {
   /** Start a listening session. `native`: for the Android app's own player, which plays the files as they are. */
   play: (itemId: string, episodeId?: string | null, native = false) =>
     post<PlaybackSession>(episodeId ? `/api/items/${itemId}/play/${episodeId}` : `/api/items/${itemId}/play`, {
-      deviceInfo: { clientName: native ? 'Shelf Android' : 'Shelf Web', deviceId: deviceId() },
+      deviceInfo: { clientName: native ? 'Talevault Android' : 'Talevault Web', deviceId: deviceId() },
       supportedMimeTypes: native ? NATIVE_MIME_TYPES : playableMimeTypes(),
       mediaPlayer: native ? 'exoplayer' : 'html5',
       forceTranscode: false,

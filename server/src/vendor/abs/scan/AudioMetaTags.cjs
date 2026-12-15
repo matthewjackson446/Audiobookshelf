@@ -1,4 +1,4 @@
-// Shelf Server: copied from Audiobookshelf v2.38.0 server/objects/metadata/AudioMetaTags.js
+// Talevault Server: copied from Audiobookshelf v2.38.0 server/objects/metadata/AudioMetaTags.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 class AudioMetaTags {
   constructor(metadata) {

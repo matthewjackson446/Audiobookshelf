@@ -4,7 +4,7 @@ import { admin, type AdminLibrary, type DuplicateGroup, type MatchProgress, type
 import { ApiError } from '@/api/client'
 import { formatBytes, formatDuration } from '@/lib/format'
 
-// Review queues (Shelf Server only): matches held for approval field by field, and possible duplicates.
+// Review queues (Talevault Server only): matches held for approval field by field, and possible duplicates.
 const libraries = ref<AdminLibrary[]>([])
 const libraryId = ref('')
 const providers = ref<{ value: string; text: string }[]>([])
@@ -203,7 +203,7 @@ const facts = (i: ReviewItem) =>
         <option v-for="l in libraries" :key="l.id" :value="l.id">{{ l.name }}</option>
       </select>
     </div>
-    <p v-if="unsupported" class="text-ink-500">Review needs Shelf Server: this server doesn’t have it.</p>
+    <p v-if="unsupported" class="text-ink-500">Review needs Talevault Server: this server doesn’t have it.</p>
     <p v-else-if="!libraries.length && !error" class="text-ink-500">Review works on book libraries, and there are none yet.</p>
     <template v-else>
       <p v-if="error" class="text-red-300" role="alert">{{ error }}</p>
