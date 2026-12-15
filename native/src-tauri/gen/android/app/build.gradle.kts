@@ -50,7 +50,8 @@ android {
     compileSdk = 37
     namespace = "app.talevault"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
+        // Servers on a home network are often plain http://. The setup page warns about it (native/setup/index.html).
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "app.talevault"
         minSdk = 24
         targetSdk = 37
@@ -59,7 +60,6 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false

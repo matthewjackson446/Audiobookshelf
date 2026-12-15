@@ -176,6 +176,10 @@ The links point at the GitHub repository the web app was built for: release imag
 Neither app is code-signed by Microsoft or Google, so Windows SmartScreen ("More info" → "Run anyway") and Android
 ("Install unknown apps") ask for confirmation the first time.
 
+Both apps open https:// and http:// servers. With http:// nothing is encrypted, so the setup page warns about it, and
+listening offline doesn't work: browsers only let https pages open without a connection. An address typed without
+either is taken as http:// on a home network (such as `192.168.1.10:13380` or `tower.local`) and https:// elsewhere.
+
 ### Build the apps
 
 Windows needs Rust and the Visual Studio C++ build tools (WebView2 is part of Windows 11). Android also needs the

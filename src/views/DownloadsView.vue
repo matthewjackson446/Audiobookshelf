@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, watch } from 'vue'
 import { formatBytes, formatDuration } from '@/lib/format'
+import { canStore } from '@/lib/insecure'
 import { online } from '@/lib/network'
 import { useDownloads } from '@/stores/downloads'
 import { usePendingProgress } from '@/stores/pendingProgress'
@@ -54,6 +55,9 @@ const isPlaying = (itemId: string, episodeId: string | null) =>
       <p class="text-sm text-ink-500">
         Saved on this device, so they play (or read) without a connection. Progress syncs when you're back online.
         <template v-if="downloads.usage"> · {{ formatBytes(downloads.usage.used) }} used of {{ formatBytes(downloads.usage.quota) }} available</template>
+      </p>
+      <p v-if="!canStore" class="text-sm text-accent" data-testid="needs-https">
+        This address starts with http://, so Talevault can't open without a connection. To listen or read offline, use an https:// address.
       </p>
       <p v-if="waiting" class="text-sm text-accent">
         {{ waiting }} offline progress {{ waiting === 1 ? 'update' : 'updates' }} waiting to sync{{ online ? '…' : ' when you reconnect.' }}

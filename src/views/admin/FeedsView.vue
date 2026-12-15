@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { admin, type RssFeed } from '@/api/admin'
 import Icon from '@/components/Icon.vue'
+import { copyText } from '@/lib/insecure'
 
 // Open RSS feeds: books, collections and series published as podcast feeds for other podcast apps.
 const feeds = ref<RssFeed[]>([])
@@ -38,7 +39,7 @@ async function close(f: RssFeed) {
 }
 
 async function copy(f: RssFeed) {
-  await navigator.clipboard.writeText(f.feedUrl)
+  await copyText(f.feedUrl)
   copied.value = f.id
   setTimeout(() => copied.value === f.id && (copied.value = null), 2000)
 }

@@ -18,6 +18,7 @@ import type {
   Series,
   Shelf
 } from './types'
+import { uuid } from '@/lib/insecure'
 
 /** UTF-8 safe base64, as the server's filter values use. */
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
@@ -27,7 +28,7 @@ const DEVICE_ID_KEY = 'shelf.deviceId'
 function deviceId() {
   let id = localStorage.getItem(DEVICE_ID_KEY)
   if (!id) {
-    id = crypto.randomUUID()
+    id = uuid()
     localStorage.setItem(DEVICE_ID_KEY, id)
   }
   return id
