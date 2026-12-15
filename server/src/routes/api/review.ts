@@ -1,4 +1,4 @@
-// Talevault Server: the review queues' routes, a Talevault addition under /api/shelf (the official server has none).
+// TaleVault Server: the review queues' routes, a TaleVault addition under /api/shelf (the official server has none).
 import type { FastifyInstance } from 'fastify'
 import type { Ctx } from '../../context.js'
 import { sendStatus, sendText } from '../../http.js'

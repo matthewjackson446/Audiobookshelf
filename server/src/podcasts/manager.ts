@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's managers/PodcastManager.js, objects/PodcastEpisodeDownload.js,
 // ffmpegHelpers.downloadPodcastEpisode, CronManager's podcast crons, Podcast.createFromRequest and
 // PodcastEpisode.createFromRssPodcastEpisode (https://github.com/advplyr/audiobookshelf, v2.38.0), GPL-3.0.

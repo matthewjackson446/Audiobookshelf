@@ -5,12 +5,12 @@ import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerWebClient } from '../src/webClient.js'
 
-describe('the Talevault web client on the server port', () => {
+describe('the TaleVault web client on the server port', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'talevault-client-'))
   const app = Fastify()
   beforeAll(async () => {
     fs.mkdirSync(path.join(dir, 'assets'))
-    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Talevault</title>')
+    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>TaleVault</title>')
     fs.writeFileSync(path.join(dir, 'sw.js'), 'self')
     fs.writeFileSync(path.join(dir, 'assets', 'app-1234.js'), 'x')
     fs.writeFileSync(path.join(dir, 'assets', 'worker-1234.mjs'), 'x')
@@ -26,7 +26,7 @@ describe('the Talevault web client on the server port', () => {
     for (const url of ['/', '/signin', '/library/abc?x=1']) {
       const res = await app.inject(url)
       expect(res.statusCode, url).toBe(200)
-      expect(res.body).toContain('<title>Talevault</title>')
+      expect(res.body).toContain('<title>TaleVault</title>')
       expect(res.headers['cache-control']).toBe('no-cache')
     }
   })

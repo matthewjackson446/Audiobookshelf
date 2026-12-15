@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's Scanner.quickMatchPodcastEpisodes (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: raw SQL in place of Sequelize.
 import type { Ctx } from '../context.js'

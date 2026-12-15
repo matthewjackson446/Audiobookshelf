@@ -210,7 +210,7 @@ describe.skipIf(!enabled)('contract: notifications and email against the officia
       rejectUnauthorized: false,
       user: 'shelf',
       pass: 'secret',
-      fromAddress: 'Talevault Server <shelf@example.com>',
+      fromAddress: 'TaleVault Server <shelf@example.com>',
       testAddress: '',
       unknown: 'ignored'
     })

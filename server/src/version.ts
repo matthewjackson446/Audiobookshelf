@@ -1,4 +1,4 @@
-/** Talevault Server's own version. */
+/** TaleVault Server's own version. */
 export const SHELF_SERVER_VERSION = '0.1.0'
 /**
  * The official server version whose API this server matches. Clients compare this against their supported range,

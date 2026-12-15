@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/notifications.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/notifications.js (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: the version is the one this server matches, not a package.json.
 const version = '2.38.0'
 

@@ -6,7 +6,7 @@
 #
 # Usage (from the repo root, in Git Bash or any POSIX shell):  deploy/unraid/deploy.sh
 # Settings come from deploy/unraid/deploy.env (copy deploy.env.example; it's gitignored); any already set in the
-# environment win. A second copy runs side by side under another SHELF_NAME, e.g. one for the Talevault Server trial:
+# environment win. A second copy runs side by side under another SHELF_NAME, e.g. one for the TaleVault Server trial:
 #   SHELF_NAME=shelf-trial SHELF_PORT=13381 ABS_UPSTREAM=http://192.168.1.9:13379 deploy/unraid/deploy.sh
 set -euo pipefail
 

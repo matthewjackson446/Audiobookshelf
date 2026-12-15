@@ -1,4 +1,4 @@
-// Talevault Server: xml2js's parseString with its default options (explicitArray, attributes under "$", text under "_",
+// TaleVault Server: xml2js's parseString with its default options (explicitArray, attributes under "$", text under "_",
 // whitespace-only text dropped), built on htmlparser2 so the copied parsers get the same objects upstream's xml2js
 // gives them. Upstream's parser is strict and fails on malformed XML; this one is lenient.
 const { Parser } = require('htmlparser2')

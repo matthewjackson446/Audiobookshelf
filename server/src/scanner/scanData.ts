@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's scanner/LibraryItemScanData.js (https://github.com/advplyr/audiobookshelf, v2.38.0),
 // GPL-3.0. Changes: TypeScript; the item is a row saved with raw SQL (ItemRecord) instead of a Sequelize model.
 import type { Db } from '../db/index.js'

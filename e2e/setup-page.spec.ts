@@ -12,7 +12,7 @@ test('the apps warn about http addresses and fill in the scheme', async ({ page 
   })
   await page.route('http://setup.test/**', (route) => route.fulfill({ contentType: 'text/html', body: html }))
   await page.goto('http://setup.test/')
-  const address = page.getByLabel('Talevault address')
+  const address = page.getByLabel('TaleVault address')
   const warning = page.getByText('nothing is encrypted')
   for (const [typed, opened] of [
     ['https://books.example.com', 'https://books.example.com'],
@@ -26,7 +26,7 @@ test('the apps warn about http addresses and fill in the scheme', async ({ page 
   ]) {
     await address.fill(typed!)
     await expect(warning).toBeVisible({ visible: opened!.startsWith('http:') })
-    await page.getByRole('button', { name: 'Open Talevault' }).click()
+    await page.getByRole('button', { name: 'Open TaleVault' }).click()
     expect(await page.evaluate(() => (window as any).opened.at(-1))).toBe(opened)
   }
   await page.goto('http://setup.test/?unreachable=' + encodeURIComponent('http://192.168.1.9:13380/'))

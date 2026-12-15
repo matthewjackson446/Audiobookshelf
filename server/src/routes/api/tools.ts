@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's ToolsController (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: Fastify routes in place of Express.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'

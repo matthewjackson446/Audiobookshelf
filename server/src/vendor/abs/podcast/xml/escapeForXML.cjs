@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/xml/escapeForXML.js (https://github.com/advplyr/audiobookshelf). The xml package, MIT (see LICENSE).
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/libs/xml/escapeForXML.js (https://github.com/advplyr/audiobookshelf). The xml package, MIT (see LICENSE).
 var XML_CHARACTER_MAP = {
   '&': '&amp;',
   '"': '&quot;',

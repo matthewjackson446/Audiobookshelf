@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/globals.js
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/globals.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const globals = {
   SupportedImageTypes: ['png', 'jpg', 'jpeg', 'webp'],

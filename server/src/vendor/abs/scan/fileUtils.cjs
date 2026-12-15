@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/fileUtils.js (https://github.com/advplyr/audiobookshelf),
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/fileUtils.js (https://github.com/advplyr/audiobookshelf),
 // GPL-3.0. Only the helpers the scanner uses. Changes: require paths; global.isWin is process.platform.
 const Path = require('path')
 const fs = require('./fsExtra.cjs')
@@ -225,7 +225,7 @@ module.exports.isWritable = async (directory) => {
   }
 }
 
-// Talevault: added for podcast downloads (milestone 6), unchanged.
+// TaleVault: added for podcast downloads (milestone 6), unchanged.
 module.exports.sanitizeFilename = (filename, colonReplacement = ' - ') => {
   if (typeof filename !== 'string') {
     return false

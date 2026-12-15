@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseComicMetadata.js
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseComicMetadata.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const Path = require('path')
 const Logger = require('./logger.cjs')

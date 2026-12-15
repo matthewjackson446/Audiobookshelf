@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseNfoMetadata.js
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/utils/parsers/parseNfoMetadata.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 function parseNfoMetadata(nfoText) {
   if (!nfoText) return null

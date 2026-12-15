@@ -39,7 +39,7 @@ class DownloadArgs {
 }
 
 /**
- * Shows downloads in progress as a notification with a progress bar and Cancel, and keeps Talevault running while
+ * Shows downloads in progress as a notification with a progress bar and Cancel, and keeps TaleVault running while
  * they finish when the app is in the background or the screen is off. The download itself runs in the page
  * (it saves into the WebView's storage); this service mirrors its progress, sent through [ShelfPlugin.downloadState].
  */
@@ -95,7 +95,7 @@ class DownloadService : Service() {
       try {
         NotificationManagerCompat.from(context).notify(finishedId++, n)
       } catch (_: SecurityException) {
-        // Notifications turned off for Talevault.
+        // Notifications turned off for TaleVault.
       }
     }
   }

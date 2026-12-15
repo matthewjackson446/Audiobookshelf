@@ -16,7 +16,7 @@ const { createProviderServer } = createRequire(import.meta.url)('./contract/prov
 }
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9])
 
-// The review queues (a Talevault addition): duplicates and mis-grouped books, and matches held for approval.
+// The review queues (a TaleVault addition): duplicates and mis-grouped books, and matches held for approval.
 describe('review queues', () => {
   let s: TestServer
   let dir: string

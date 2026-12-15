@@ -59,7 +59,7 @@ export const usePlayer = defineStore('player', () => {
   const session = shallowRef<PlaybackSession | null>(null)
   const playing = ref(false)
   /**
-   * Paused by the phone (a call or a notification sound took the audio) rather than by Talevault. The system plays it
+   * Paused by the phone (a call or a notification sound took the audio) rather than by TaleVault. The system plays it
    * again when the interruption ends, so the Android app keeps itself running meanwhile.
    */
   const interrupted = ref(false)
@@ -87,14 +87,14 @@ export const usePlayer = defineStore('player', () => {
   let sleepLength = 0
 
   const audio = new Audio()
-  /** Every pause Talevault makes goes through here, so a pause that didn't is known to be an interruption. */
+  /** Every pause TaleVault makes goes through here, so a pause that didn't is known to be an interruption. */
   function pauseAudio() {
     if (!audio.paused) pausedByShelf = true
     audio.pause()
   }
   /** Set when headphones are unplugged during an interruption: the system's own resume is undone. */
   let stayPaused = false
-  /** Every play Talevault starts goes through here, so a play that didn't is the system resuming. */
+  /** Every play TaleVault starts goes through here, so a play that didn't is the system resuming. */
   function playAudio() {
     stayPaused = false
     if (boostGraph?.ctx.state === 'suspended') void boostGraph.ctx.resume()

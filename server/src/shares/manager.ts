@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's ShareManager and MediaItemShare model (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 // Changes: raw SQL in place of Sequelize.
 import { randomUUID } from 'node:crypto'

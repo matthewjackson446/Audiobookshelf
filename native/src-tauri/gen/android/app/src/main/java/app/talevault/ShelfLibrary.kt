@@ -32,12 +32,12 @@ import java.util.Date
 import java.util.concurrent.Executors
 
 /**
- * What Android Auto (and any other media browser) sees of Talevault: designed in Shelf.pen, "Android Auto · …".
+ * What Android Auto (and any other media browser) sees of TaleVault: designed in Shelf.pen, "Android Auto · …".
  *
  * Three tabs: Continue (books in progress, as a grid with progress), Downloads (what's on the phone) and Library
  * (each library's recently added books, series, authors, collections and discover). They're read from the server
  * with the token the page last gave the app, using the same API calls as the page. Playing an item starts it in
- * [ShelfPlayer] as a new session (from its download when there is one), and "Hey Google, play … on Talevault" searches
+ * [ShelfPlayer] as a new session (from its download when there is one), and "Hey Google, play … on TaleVault" searches
  * every library and plays the best match. Speed, sleep timer and bookmark are extra buttons in the car.
  */
 @OptIn(UnstableApi::class)
@@ -160,7 +160,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
   }
 
   /**
-   * The car picked an item, or asked by voice ("play … on Talevault": a search query and no item). The book is
+   * The car picked an item, or asked by voice ("play … on TaleVault": a search query and no item). The book is
    * started in [ShelfPlayer] here; the item handed back is the loaded book, which [ChapterPlayer] then ignores.
    */
   override fun onSetMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, items: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
@@ -179,7 +179,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
         main.post {
           if (prepared != null) shelf.startPrepared(prepared)
           else if (target == null && shelf.book == null) {
-            // "Play Talevault" with no title: carry on with the last book.
+            // "Play TaleVault" with no title: carry on with the last book.
             io.execute { shelf.resumeLast() }
           }
           main.postDelayed({
@@ -227,7 +227,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
       putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
       putBoolean("android.media.browse.SEARCH_SUPPORTED", true) // Auto shows its search button
     }
-    return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Talevault"), LibraryParams.Builder().setExtras(extras).build()))
+    return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "TaleVault"), LibraryParams.Builder().setExtras(extras).build()))
   }
 
   override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
@@ -245,7 +245,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
         result.set(LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, (from + pageSize).coerceAtMost(all.size))), params))
       } catch (e: Exception) {
         // The server is out of reach: say so, and still offer the downloads.
-        val list = if (parentId == ROOT) roots() else listOf(note("offline", "Can't reach your Talevault server", "Downloads still play"))
+        val list = if (parentId == ROOT) roots() else listOf(note("offline", "Can't reach your TaleVault server", "Downloads still play"))
         result.set(LibraryResult.ofItemList(ImmutableList.copyOf(list), params))
       }
     }
@@ -290,7 +290,7 @@ class ShelfLibrary(private val context: Context, private val shelf: ShelfPlayer)
     if (parentId == ROOT) return roots()
     if (parentId == DOWNLOADS) return downloads()
     val server = shelf.server()
-    if (server == null || shelf.token() == null) return listOf(note(SIGN_IN, "Open Talevault on your phone to sign in", null))
+    if (server == null || shelf.token() == null) return listOf(note(SIGN_IN, "Open TaleVault on your phone to sign in", null))
     val parts = parentId.split(":")
     val progress by lazy { progress(server) }
     return when (parts[0]) {

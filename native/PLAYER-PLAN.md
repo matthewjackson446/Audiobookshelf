@@ -1,6 +1,6 @@
-# Talevault on Android as a full media player
+# TaleVault on Android as a full media player
 
-The goal is for Talevault's Android app to behave like Audible or Spotify in the hand, on the lock screen, with
+The goal is for TaleVault's Android app to behave like Audible or Spotify in the hand, on the lock screen, with
 headphones and in the car. Windows is unchanged unless a step says otherwise.
 
 **Status (2026-12-09): finished.** Every step below is built and released: stage 1 in v0.3.2, the native player in
@@ -132,7 +132,7 @@ What this makes possible:
    `MediaLibraryService`, and `ShelfLibrary` holds the browse tree and the car's buttons:
    - Tabs: Continue (a grid, with progress), Downloads, and Library. Library lists each library's Recently added,
      Series, Authors, Discover and Collections; a podcast library lists its shows, then their episodes.
-   - Search from the car's search button and "play … on Talevault" by voice. Both search every library.
+   - Search from the car's search button and "play … on TaleVault" by voice. Both search every library.
    - Buttons: skip back and forward beside play/pause, then speed (cycles 1× to 2× and 0.8×), sleep timer (15, 30
      or 60 minutes, end of chapter, off) and bookmark (books only).
    - Signed out, or the server out of reach: a line saying so, and Downloads still play.

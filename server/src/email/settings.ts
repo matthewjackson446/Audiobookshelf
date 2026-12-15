@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's EmailSettings (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 import type { Ctx } from '../context.js'
 import { readSetting, writeSetting, type EreaderDevice } from '../db/settings.js'

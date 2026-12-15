@@ -223,8 +223,8 @@ async function logout() {
     </section>
 
     <section v-if="appDownloads" class="space-y-4" aria-labelledby="get-apps-h" data-testid="get-apps">
-      <h2 id="get-apps-h" class="text-xl font-semibold">Talevault apps</h2>
-      <p class="text-sm text-ink-500">Talevault with your server, plus what a browser can't do. Both keep themselves up to date.</p>
+      <h2 id="get-apps-h" class="text-xl font-semibold">TaleVault apps</h2>
+      <p class="text-sm text-ink-500">TaleVault with your server, plus what a browser can't do. Both keep themselves up to date.</p>
       <div class="flex flex-col divide-y divide-ink-800 rounded-xl bg-ink-900" :class="{ 'flex-col-reverse divide-y-reverse': appDownloads.thisDevice === 'windows' }">
         <div class="setting">
           <span>
@@ -243,7 +243,7 @@ async function logout() {
           <a :href="appDownloads.windows" class="btn-small shrink-0 font-medium" :class="appDownloads.thisDevice === 'windows' ? 'bg-accent text-ink-950 hover:bg-accent-strong' : 'border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100'">Download installer</a>
         </div>
       </div>
-      <p class="text-xs text-ink-500">When the app asks for your Talevault address, enter <span class="text-ink-300">{{ origin }}</span>. <a :href="appDownloads.releases" class="underline-offset-2 hover:text-ink-100 hover:underline" target="_blank" rel="noopener">All releases</a></p>
+      <p class="text-xs text-ink-500">When the app asks for your TaleVault address, enter <span class="text-ink-300">{{ origin }}</span>. <a :href="appDownloads.releases" class="underline-offset-2 hover:text-ink-100 hover:underline" target="_blank" rel="noopener">All releases</a></p>
     </section>
 
     <section v-if="app.info" class="space-y-4" aria-labelledby="app-h">

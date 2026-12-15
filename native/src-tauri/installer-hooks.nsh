@@ -1,5 +1,5 @@
 ; Up to v0.5.4 this app was called Shelf, and Windows treats a new name as a different app. When Shelf is installed,
-; Talevault takes over from it: its launch at login and desktop shortcut carry over, then Shelf is uninstalled.
+; TaleVault takes over from it: its launch at login and desktop shortcut carry over, then Shelf is uninstalled.
 ; The server address, sign-in and downloads stay, as both use the same data folder (tauri.windows.conf.json).
 !define SHELF_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\Shelf"
 !define RUN_AT_LOGIN "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -18,7 +18,7 @@
     ; Silent, and without /DELETEAPPDATA, so the shared data folder is kept.
     ExecWait '$R1 /S'
 
-    ; An update (/UPDATE) normally leaves shortcuts alone, but Talevault has none yet.
+    ; An update (/UPDATE) normally leaves shortcuts alone, but TaleVault has none yet.
     StrCpy $R4 $UpdateMode
     StrCpy $UpdateMode 0
     Call CreateOrUpdateStartMenuShortcut

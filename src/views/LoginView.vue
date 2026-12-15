@@ -63,7 +63,7 @@ async function submit() {
       <div class="flex items-center gap-3">
         <img src="/icon.svg" class="h-10 w-10" alt="" />
         <div>
-          <h1 class="text-xl font-semibold">Talevault</h1>
+          <h1 class="text-xl font-semibold">TaleVault</h1>
           <p class="text-xs text-ink-500">Your audiobooks and podcasts<template v-if="serverVersion"> · server v{{ serverVersion }}</template></p>
         </div>
       </div>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and runs the committed Talevault Server (server/), with the Talevault web app on the same port, on a Docker host
+# Builds and runs the committed TaleVault Server (server/), with the TaleVault web app on the same port, on a Docker host
 # over SSH (written for Unraid):
 #   $SHELF_APPDATA/shelf-server-source/<sha>   repo snapshot (build context; the three newest are kept)
 #   $SHELF_APPDATA/$SERVER_NAME                docker-compose.yml, .env, config/, metadata/
@@ -31,7 +31,7 @@ TZ="${TZ:-UTC}"
 if [ -z "${SHELF_RELEASES_REPO+x}" ]; then
   SHELF_RELEASES_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
 fi
-# Unraid's Docker page shows this icon: the Talevault icon from that repo's main branch, unless set.
+# Unraid's Docker page shows this icon: the TaleVault icon from that repo's main branch, unless set.
 if [ -z "${SHELF_ICON:-}" ] && [ -n "$SHELF_RELEASES_REPO" ]; then
   SHELF_ICON="https://raw.githubusercontent.com/$SHELF_RELEASES_REPO/main/public/pwa-512x512.png"
 fi
@@ -58,4 +58,4 @@ ssh_t "printf '%s\n' 'SERVER_NAME=$SERVER_NAME' 'SERVER_SRC=$SRC' 'SERVER_VERSIO
 echo "Building and starting"
 ssh_t "cd '$APP' && docker compose up -d --build --remove-orphans && docker compose ps"
 ssh_t "cd '$SHELF_APPDATA/shelf-server-source' && ls -1t | tail -n +4 | xargs -r rm -rf"
-echo "Talevault Server $SHA (with the web app) is $SERVER_NAME on port $SERVER_PORT of ${SHELF_HOST#*@}"
+echo "TaleVault Server $SHA (with the web app) is $SERVER_NAME on port $SERVER_PORT of ${SHELF_HOST#*@}"

@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/libs/fusejs/index.js (https://github.com/advplyr/audiobookshelf). Fuse.js, Apache-2.0 (see the notice below).
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/libs/fusejs/index.js (https://github.com/advplyr/audiobookshelf). Fuse.js, Apache-2.0 (see the notice below).
 /**
  * Source: https://github.com/krisk/Fuse/blob/main/dist/fuse.basic.min.js
  */

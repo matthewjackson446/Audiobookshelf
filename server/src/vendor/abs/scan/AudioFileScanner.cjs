@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/scanner/AudioFileScanner.js
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/scanner/AudioFileScanner.js
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0. Changes: require paths.
 const Path = require('path')
 const Logger = require('./logger.cjs')

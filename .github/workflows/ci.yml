@@ -25,7 +25,7 @@ jobs:
         run: docker build -t talevault:ci .
 
   server:
-    # Talevault Server (server/): type-check, unit tests and its Docker image.
+    # TaleVault Server (server/): type-check, unit tests and its Docker image.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,7 +56,7 @@ jobs:
       - run: npm ci
       - name: Start a test Audiobookshelf server
         run: bash e2e/start-abs.sh
-      - name: Talevault Server contract tests (compare responses with the official server)
+      - name: TaleVault Server contract tests (compare responses with the official server)
         working-directory: server
         run: npm ci && npm run test:contract
       - run: npx playwright install --with-deps chromium

@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's ShareController.createMediaItemShare/deleteMediaItemShare
 // (https://github.com/advplyr/audiobookshelf), GPL-3.0.
 import type { FastifyInstance } from 'fastify'

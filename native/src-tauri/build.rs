@@ -1,6 +1,6 @@
 fn main() {
     // Declare the app's own commands so capabilities can grant them by name
-    // (the remote Talevault page gets only these; see lib.rs).
+    // (the remote TaleVault page gets only these; see lib.rs).
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(
             tauri_build::AppManifest::new().commands(&[

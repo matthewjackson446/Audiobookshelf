@@ -1,11 +1,11 @@
 # API parity checklist
 
-Every route the official server (v2.38.0) registers, generated from its routers. Tick a route when Talevault Server
+Every route the official server (v2.38.0) registers, generated from its routers. Tick a route when TaleVault Server
 serves it with the same request and response shape, and a test covers it. Routes marked (contract) are also
 compared against a live official server by `npm run test:contract`.
 
 ## Deliberate differences
-Where upstream's behaviour is undefined or plainly a bug, Talevault Server picks something predictable. Each is
+Where upstream's behaviour is undefined or plainly a bug, TaleVault Server picks something predictable. Each is
 allowed for in the contract tests, and listed here.
 
 - **Order of tied rows.** Upstream sends rows that tie on the sort key (and every row of an unsorted list) in

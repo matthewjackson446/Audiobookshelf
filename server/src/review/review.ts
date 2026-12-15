@@ -1,4 +1,4 @@
-// Talevault Server: review queues, a Talevault addition (the official server has none).
+// TaleVault Server: review queues, a TaleVault addition (the official server has none).
 // Duplicates: books in a library that look like the same book, and items whose files look like several books.
 // Matches: provider matches found for a whole library, held for an admin to approve field by field instead of
 // being written straight away. Approving goes through the ordinary item update, so nothing here writes media.

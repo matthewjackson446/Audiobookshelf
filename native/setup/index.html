@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Talevault</title>
+    <title>TaleVault</title>
     <style>
       :root {
         color-scheme: dark;
@@ -99,20 +99,20 @@
     <form id="form">
       <h1>
         <svg width="36" height="36" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#140d10"/><g fill="none" stroke="#ff7d6b" stroke-linecap="round"><circle cx="32" cy="32" r="18.5" stroke-width="4.5"/><path stroke-width="5.5" d="M46.5 17.5l3-3M46.5 46.5l3 3M17.5 46.5l-3 3M17.5 17.5l-3-3"/></g><path fill="#f3ebea" d="M31 26.6c-2.4-1.9-5.6-2.6-9-2.3v13.4c3.4-.3 6.600.4 9 2.300zM33 26.600c2.400-1.900 5.600-2.600 9-2.300v13.400c-3.400-.3-6.600.4-9 2.300z"/></svg>
-        Talevault
+        TaleVault
       </h1>
-      <p id="intro">Enter the address of your Talevault, the one you open in a browser. You can change it later.</p>
+      <p id="intro">Enter the address of your TaleVault, the one you open in a browser. You can change it later.</p>
       <p id="unreachable" class="error" hidden></p>
       <button id="retry" type="button" class="secondary" hidden>Try again</button>
       <label>
-        Talevault address
+        TaleVault address
         <input id="url" type="text" inputmode="url" autocomplete="url" placeholder="https://talevault.example.com" required autofocus aria-describedby="insecure" />
       </label>
       <p id="insecure" class="warning" role="status" hidden>
         This address uses http://, so nothing is encrypted: anyone on the same network could read your password. Only use
         it on a network you trust. Listening offline needs an https:// address.
       </p>
-      <button type="submit">Open Talevault</button>
+      <button type="submit">Open TaleVault</button>
       <p class="error" id="error" role="alert"></p>
       <a id="policy" class="policy" href="https://mattjackson.me/talevault-privacy">Privacy policy</a>
     </form>
@@ -132,7 +132,7 @@
       }
       url.addEventListener('input', warn)
 
-      // Opened by the app when the saved Talevault didn't load (see lib.rs): offer to retry or change it.
+      // Opened by the app when the saved TaleVault didn't load (see lib.rs): offer to retry or change it.
       const failed = new URLSearchParams(location.search).get('unreachable')
       if (failed) {
         document.getElementById('intro').hidden = true

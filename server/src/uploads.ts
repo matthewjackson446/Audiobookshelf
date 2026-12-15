@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's utils/uploadPath.js and fileUtils.sanitizeFilename/isSameOrSubPath/isStrictSubPath
 // (https://github.com/advplyr/audiobookshelf, after v2.38.0: uploads never overwrite or escape the library folder),
 // GPL-3.0. Changes: synchronous fs calls and raw SQL in place of fs-extra and Sequelize.

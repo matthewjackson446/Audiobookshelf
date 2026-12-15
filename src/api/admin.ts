@@ -1,5 +1,5 @@
 // Server administration: users, libraries, scans and server settings. Admin (or root) accounts only; the server
-// checks every call. The shapes are the official server's (v2.38), which Talevault Server serves too.
+// checks every call. The shapes are the official server's (v2.38), which TaleVault Server serves too.
 import { ApiError, authFetch, get, post, request } from './client'
 
 export type UserType = 'root' | 'admin' | 'user' | 'guest'
@@ -124,7 +124,7 @@ export interface MetadataProvider {
   createdAt: number
 }
 
-/** Review queues (a Talevault Server addition: the official server answers 404). */
+/** Review queues (a TaleVault Server addition: the official server answers 404). */
 export type ReviewFieldValue = string | string[] | { name: string; sequence: string | null }[] | null
 export interface ReviewField {
   key: 'title' | 'subtitle' | 'authors' | 'narrators' | 'series' | 'publishedYear' | 'publisher' | 'description' | 'genres' | 'language' | 'isbn' | 'asin'

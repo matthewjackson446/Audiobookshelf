@@ -1,4 +1,4 @@
-// Talevault Server: stands in for p-throttle 4.1.1 (MIT, Sindre Sorhus), as Audnexus uses it: calls to a throttled
+// TaleVault Server: stands in for p-throttle 4.1.1 (MIT, Sindre Sorhus), as Audnexus uses it: calls to a throttled
 // function are spaced so that at most `limit` start in any `interval` ms (the "strict" mode).
 module.exports = ({ limit, interval }) => {
   const ticks = []

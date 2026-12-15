@@ -1,4 +1,4 @@
-# Talevault Server: an Audiobookshelf-compatible server, with the Talevault web app on the same port, as the official image
+# TaleVault Server: an Audiobookshelf-compatible server, with the TaleVault web app on the same port, as the official image
 # serves its own. Same ports, volumes and variables as the official image.
 # Build from the repo root:  docker build -f server/Dockerfile .
 # (server/Dockerfile.dockerignore picks what the build sees.)

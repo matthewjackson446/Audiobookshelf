@@ -1,4 +1,4 @@
-// Talevault Server: an Audiobookshelf-compatible server.
+// TaleVault Server: an Audiobookshelf-compatible server.
 // Ported from Audiobookshelf's objects/Task.js and managers/TaskManager.js (https://github.com/advplyr/audiobookshelf,
 // v2.38.0), GPL-3.0. Changes: TypeScript; the socket hub is passed in.
 import { randomUUID } from 'node:crypto'

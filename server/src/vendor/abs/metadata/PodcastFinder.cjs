@@ -1,4 +1,4 @@
-// Talevault Server: copied from Audiobookshelf v2.38.0 server/finders/PodcastFinder.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: requires point at the copies beside this file.
+// TaleVault Server: copied from Audiobookshelf v2.38.0 server/finders/PodcastFinder.js (https://github.com/advplyr/audiobookshelf), GPL-3.0. Shelf: requires point at the copies beside this file.
 const Logger = require('../scan/logger.cjs')
 const iTunes = require('./iTunes.cjs')
 

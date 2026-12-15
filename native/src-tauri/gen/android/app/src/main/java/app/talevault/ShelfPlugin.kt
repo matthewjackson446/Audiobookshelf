@@ -29,7 +29,7 @@ class OpenArgs {
 }
 
 /**
- * The Android half of the Talevault app (see src/mobile.rs): the page's media state drives [PlaybackService], its
+ * The Android half of the TaleVault app (see src/mobile.rs): the page's media state drives [PlaybackService], its
  * downloads drive [DownloadService], and [Updater] looks for new versions.
  */
 @TauriPlugin
@@ -129,7 +129,7 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
-  /** Android 13+ shows the download notification only once Talevault may post notifications. Asked on the first download. */
+  /** Android 13+ shows the download notification only once TaleVault may post notifications. Asked on the first download. */
   private fun askForNotifications() {
     if (askedNotifications || Build.VERSION.SDK_INT < 33) return
     askedNotifications = true
