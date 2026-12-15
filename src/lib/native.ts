@@ -63,6 +63,8 @@ export interface AppInfo {
   version: string
   /** This build can update itself from the project's releases. */
   updates: boolean
+  /** Installed from Google Play, which updates it. Missing in older apps. */
+  googlePlay?: boolean
   server: string | null
 }
 

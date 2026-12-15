@@ -2,26 +2,17 @@ package app.talevault
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import org.json.JSONObject
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
 
 @InvokeArg
 class CheckArgs {
@@ -31,9 +22,7 @@ class CheckArgs {
 
 /**
  * The Android half of the Talevault app (see src/mobile.rs): the page's media state drives [PlaybackService], its
- * downloads drive [DownloadService], and the
- * self-updater checks the release feed (latest.json) and hands a newer APK to the system installer. Android only
- * installs it if it is signed with the same key as the installed app.
+ * downloads drive [DownloadService], and [Updater] looks for new versions.
  */
 @TauriPlugin
 class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
@@ -47,7 +36,7 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  private var pendingApk: String? = null
+  private val updater = Updater(activity)
   private var askedNotifications = false
 
   override fun load(webView: WebView) {
@@ -137,80 +126,13 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** Where this build gets its updates is [Updater]'s business: GitHub builds have one, Google Play builds don't. */
   @Command
   fun checkUpdate(invoke: Invoke) {
     val args = invoke.parseArgs(CheckArgs::class.java)
-    thread {
-      try {
-        val feed = JSONObject(get(args.url).bufferedReader().use { it.readText() })
-        val version = feed.getString("version").removePrefix("v")
-        val apk = feed.optJSONObject("android")?.optString("url")
-        val result = JSObject()
-        if (!apk.isNullOrEmpty() && newer(version, args.current)) {
-          pendingApk = apk
-          result.put("version", version)
-          result.put("notes", feed.optString("notes", ""))
-        }
-        invoke.resolve(result)
-      } catch (e: Exception) {
-        invoke.reject("Couldn't check for updates: ${e.message}")
-      }
-    }
+    updater.check(args.url, args.current, invoke)
   }
 
   @Command
-  fun installUpdate(invoke: Invoke) {
-    val url = pendingApk ?: return invoke.reject("No update to install.")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
-      // Android asks once per app: "Allow from this source". The page asks the user to tap Update again.
-      activity.startActivity(
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-      )
-      return invoke.reject("Allow Talevault to install updates, then tap Update again.")
-    }
-    thread {
-      try {
-        val dir = File(activity.cacheDir, "updates").apply { mkdirs() }
-        val file = File(dir, "talevault.apk")
-        get(url).use { input -> file.outputStream().use { input.copyTo(it) } }
-        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW)
-          .setDataAndType(uri, "application/vnd.android.package-archive")
-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        activity.runOnUiThread { activity.startActivity(intent) }
-        invoke.resolve()
-      } catch (e: Exception) {
-        invoke.reject("Couldn't download the update: ${e.message}")
-      }
-    }
-  }
-
-  /** GET following redirects (GitHub release downloads redirect to a CDN). */
-  private fun get(url: String): java.io.InputStream {
-    var target = URL(url)
-    repeat(5) {
-      val c = target.openConnection() as HttpURLConnection
-      c.instanceFollowRedirects = false
-      c.connectTimeout = 15000
-      c.readTimeout = 30000
-      c.setRequestProperty("User-Agent", "Talevault-Android")
-      when (c.responseCode) {
-        in 200..299 -> return c.inputStream
-        301, 302, 303, 307, 308 -> target = URL(target, c.getHeaderField("Location"))
-        else -> throw java.io.IOException("HTTP ${c.responseCode}")
-      }
-    }
-    throw java.io.IOException("Too many redirects")
-  }
-
-  /** "1.2.10" > "1.2.9". */
-  private fun newer(a: String, b: String): Boolean {
-    val x = a.split('.', '-').map { it.toIntOrNull() ?: 0 }
-    val y = b.split('.', '-').map { it.toIntOrNull() ?: 0 }
-    for (i in 0 until maxOf(x.size, y.size)) {
-      val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
-      if (d != 0) return d > 0
-    }
-    return false
-  }
+  fun installUpdate(invoke: Invoke) = updater.install(invoke)
 }

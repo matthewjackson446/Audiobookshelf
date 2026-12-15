@@ -25,6 +25,9 @@ mod mobile;
 
 pub(crate) const MAIN: &str = "main";
 
+/// Built with TALEVAULT_STORE=play: no self-updater (gen/android/app/build.gradle.kts leaves out the Android half).
+const GOOGLE_PLAY: bool = matches!(option_env!("TALEVAULT_STORE"), Some(s) if matches!(s.as_bytes(), b"play"));
+
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct Settings {
     server_url: Option<String>,
@@ -132,6 +135,8 @@ struct AppInfo {
     version: String,
     /// Whether this build can update itself (it was given an update endpoint).
     updates: bool,
+    /// Built for Google Play, which updates the app itself.
+    google_play: bool,
     server: Option<String>,
     /// Audio plays in the app's own player (Android): the page drives it with `native_player`.
     native_player: bool,
@@ -144,6 +149,7 @@ fn app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
         platform: if cfg!(target_os = "android") { "android" } else if cfg!(windows) { "windows" } else { std::env::consts::OS },
         version: app.package_info().version.to_string(),
         updates: state.update_url.is_some(),
+        google_play: GOOGLE_PLAY,
         server: load_settings(&state.settings_path).server_url,
         native_player: cfg!(target_os = "android"),
     }
@@ -320,6 +326,9 @@ fn encode(value: &str) -> String {
 /// The update endpoint this build was given (`plugins.updater.endpoints[0]` in the Tauri config; the release
 /// workflow sets it to this repository's latest release).
 fn update_url(config: &tauri::Config) -> Option<Url> {
+    if GOOGLE_PLAY {
+        return None;
+    }
     let endpoint = config.plugins.0.get("updater")?.get("endpoints")?.get(0)?.as_str()?;
     Url::parse(endpoint).ok()
 }

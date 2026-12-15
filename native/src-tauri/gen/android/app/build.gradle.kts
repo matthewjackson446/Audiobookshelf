@@ -23,7 +23,20 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Where this build will be published: TALEVAULT_STORE=play for Google Play, otherwise GitHub. src/github has the
+// self-updater and the permission to install packages; Google Play allows neither, so src/play goes without.
+// An environment variable rather than a product flavour, because Tauri's CLI expects only its own "abi" flavours.
+// The Rust side reads the same variable (src/lib.rs).
+val store = System.getenv("TALEVAULT_STORE").orEmpty().ifEmpty { "github" }
+require(store == "github" || store == "play") { "TALEVAULT_STORE must be \"play\", \"github\" or unset, not \"$store\"" }
+
 android {
+    sourceSets {
+        getByName("main").java.srcDir("src/$store/java")
+        if (store == "github") {
+            listOf("debug", "release").forEach { getByName(it).manifest.srcFile("src/github/AndroidManifest.xml") }
+        }
+    }
     signingConfigs {
         create("release") {
             if (keystoreProperties.isNotEmpty()) {

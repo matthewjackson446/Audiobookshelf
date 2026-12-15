@@ -253,7 +253,8 @@ async function logout() {
           <span>
             Version {{ app.info.version }}
             <small class="block text-ink-500">
-              <template v-if="!app.info.updates">This build doesn't update itself.</template>
+              <template v-if="app.info.googlePlay">Updates come from Google Play.</template>
+              <template v-else-if="!app.info.updates">This build doesn't update itself.</template>
               <template v-else-if="app.checking">Checking for updates…</template>
               <template v-else-if="app.update">Version {{ app.update.version }} is available.</template>
               <template v-else>Up to date.</template>
