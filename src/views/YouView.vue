@@ -5,7 +5,7 @@ import { abs } from '@/api/abs'
 import Icon from '@/components/Icon.vue'
 import type { ListeningStats } from '@/api/types'
 import { formatDuration } from '@/lib/format'
-import { app, appDownloads, changeServer, checkForUpdate, installUpdate, isAndroid } from '@/lib/native'
+import { app, appDownloads, changeServer, openPrivacyPolicy, PRIVACY_POLICY, checkForUpdate, installUpdate, isAndroid } from '@/lib/native'
 import { online } from '@/lib/network'
 import { nativeAudio } from '@/lib/nativeBridge'
 import { useAuth } from '@/stores/auth'
@@ -274,6 +274,9 @@ async function logout() {
             <small class="block break-all text-ink-500">{{ app.info.server }}</small>
           </span>
           <button class="btn-small border border-ink-700 text-ink-300 hover:bg-ink-800 hover:text-ink-100" @click="changeServer">Change</button>
+        </div>
+        <div class="setting">
+          <a :href="PRIVACY_POLICY" class="underline-offset-2 hover:underline" @click.prevent="openPrivacyPolicy">Privacy policy</a>
         </div>
       </div>
     </section>

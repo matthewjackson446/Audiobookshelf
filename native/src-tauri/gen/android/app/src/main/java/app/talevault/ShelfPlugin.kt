@@ -2,7 +2,10 @@ package app.talevault
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
@@ -18,6 +21,11 @@ import app.tauri.plugin.Plugin
 class CheckArgs {
   lateinit var url: String
   lateinit var current: String
+}
+
+@InvokeArg
+class OpenArgs {
+  lateinit var url: String
 }
 
 /**
@@ -53,6 +61,10 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     val all = invoke.getArgs()
     val action = all.getString("action")
     val args = all.getJSObject("args") ?: JSObject()
+    if (action == "signOut") {
+      ServerApi.signOut(activity.applicationContext)
+      return invoke.resolve()
+    }
     activity.runOnUiThread {
       try {
         val p = PlaybackService.player(activity.applicationContext)
@@ -123,6 +135,18 @@ class ShelfPlugin(private val activity: Activity) : Plugin(activity) {
     askedNotifications = true
     if (ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
       activity.runOnUiThread { ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7) }
+    }
+  }
+
+  /** Opens the privacy policy in the browser. The address comes from src/lib.rs, not from the page. */
+  @Command
+  fun openUrl(invoke: Invoke) {
+    val args = invoke.parseArgs(OpenArgs::class.java)
+    try {
+      activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.url)))
+      invoke.resolve()
+    } catch (e: ActivityNotFoundException) {
+      invoke.reject("There's no browser to open ${args.url}")
     }
   }
 

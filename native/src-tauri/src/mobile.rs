@@ -56,6 +56,16 @@ pub async fn check_update<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Updat
 }
 
 #[derive(Serialize)]
+struct OpenArgs {
+    url: &'static str,
+}
+
+pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &'static str) -> Result<(), String> {
+    native(app).run_mobile_plugin::<serde_json::Value>("openUrl", OpenArgs { url }).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[derive(Serialize)]
 struct NativeArgs {
     action: String,
     args: Option<serde_json::Value>,

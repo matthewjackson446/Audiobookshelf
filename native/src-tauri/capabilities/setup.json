@@ -3,5 +3,5 @@
   "identifier": "setup",
   "description": "The bundled first-run page, which asks for the Talevault address. The deployed Talevault gets its own, narrower capability at runtime (see lib.rs).",
   "windows": ["main"],
-  "permissions": ["core:default", "allow-set-server-url"]
+  "permissions": ["core:default", "allow-set-server-url", "allow-open-privacy-policy"]
 }
