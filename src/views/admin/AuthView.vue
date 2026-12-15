@@ -52,7 +52,10 @@ async function saveMessage() {
   error.value = null
   try {
     await admin.updateAuthSettings({ authLoginCustomMessage: value })
-    set(await admin.authSettings())
+    // Only the message: set() would also reset the OpenID form, losing anything typed there since.
+    const saved = (await admin.authSettings()).authLoginCustomMessage
+    if (settings.value) settings.value.authLoginCustomMessage = saved
+    if ((message.value.trim() || null) === value) message.value = saved ?? ''
     savedMessage.value = true
     setTimeout(() => (savedMessage.value = false), 2000)
   } catch (e) {

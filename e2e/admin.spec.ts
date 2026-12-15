@@ -379,6 +379,33 @@ test('set the sign-in message and set up OpenID', async ({ page }) => {
   }
 })
 
+test('saving the sign-in message keeps OpenID details being typed', async ({ page }) => {
+  type Auth = { authLoginCustomMessage: string | null }
+  const before = await api<Auth>('/api/auth-settings')
+  // Hold back the answer to the save until the issuer has been typed.
+  let release = () => {}
+  const typed = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/auth-settings', async (route) => {
+    const response = await route.fetch()
+    if (route.request().method() === 'PATCH') await typed
+    await route.fulfill({ response })
+  })
+  try {
+    await page.goto('/admin/authentication')
+    const message = page.getByLabel(/Sign-in page message/)
+    await message.fill('Ask Matt, please.')
+    await message.blur()
+    await page.getByLabel('Issuer').fill('https://sso.e2e.invalid')
+    release()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Issuer')).toHaveValue('https://sso.e2e.invalid')
+    await expect(message).toHaveValue('Ask Matt, please.')
+  } finally {
+    release()
+    await api('/api/auth-settings', { method: 'PATCH', body: { authLoginCustomMessage: before.authLoginCustomMessage ?? '' } })
+  }
+})
+
 test('see open RSS feeds and close one', async ({ page }) => {
   type Feed = { id: string; slug: string }
   const feeds = async () => (await api<{ feeds: Feed[] }>('/api/feeds')).feeds
